@@ -1,5 +1,26 @@
 .language-switch{color:var(--text);border:1px solid #dce3e7;border-radius:7px;font-size:12px;line-height:1.5;padding:4px 10px;flex:none;background:white}
 .language-switch:hover{background:var(--soft);border-color:#acd9cb}
+.performance:has(.archive-welcome,.archive-problem){padding-bottom:0}
+.archive-welcome{display:flex;flex-direction:column;flex:1;padding:0 clamp(24px,3vw,48px)}
+.archive-welcome-body,.archive-problem{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;flex:1;gap:12px;padding:40px 0}
+.archive-welcome-mark{display:grid;place-items:center;width:54px;height:54px;border-radius:16px;color:var(--green);background:var(--soft);margin-bottom:7px}
+.performance .archive-welcome h2{font-size:clamp(20px,1.8vw,26px);letter-spacing:-.025em;white-space:normal}
+.archive-welcome-body p,.archive-problem p{max-width:34em;color:#536575;line-height:1.8}
+.source-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
+.source-actions .btn{height:40px}
+.archive-welcome-note{display:flex;align-items:flex-start;gap:9px;padding:18px 0;border-top:1px solid var(--line);color:#647486;font-size:12px;line-height:1.7}
+.archive-welcome-note svg{margin-top:2px}
+.archive-problem{padding:28px}
+@media(max-width:550px){
+ .archive-welcome{padding-inline:19px}
+ .archive-welcome-body,.archive-problem{padding-block:23px;gap:9px}
+ .archive-welcome-mark{width:44px;height:44px;border-radius:12px;margin-bottom:4px}
+ .archive-welcome-mark svg{width:23px}
+ .source-actions{width:100%;gap:8px}
+ .source-actions .btn{flex:1;padding-inline:11px}
+ .archive-welcome-note{padding-block:13px}
+ .archive-problem{padding-inline:19px}
+}
 html[lang="en"] .facts span{white-space:normal}
 html[lang="en"] .firstrow .inputbox em{overflow:hidden;text-overflow:ellipsis;max-width:50%;white-space:nowrap}
 html[lang="en"] .connection-title{flex-wrap:wrap}

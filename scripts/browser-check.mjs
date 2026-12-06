@@ -32,7 +32,7 @@ try{
     if(!process.env.SCREENSHOT_DIR)return
     await mkdir(process.env.SCREENSHOT_DIR,{recursive:true})
     await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))))
-    await page.screenshot({path:join(process.env.SCREENSHOT_DIR,file+'.png'),fullPage:true})
+    await page.screenshot({path:join(process.env.SCREENSHOT_DIR,file+'.png'),fullPage:true,animations:'disabled'})
   }
   await goto()
   await wait('.mode')
@@ -122,12 +122,33 @@ try{
     console.log('通过：存档搜索、同号指数隔离、研究报告、追问、刷新回看和用户自定义回测')
   }else{
     if(await page.locator('.mode.archive').count()){
-      await wait('.performance .flag.error')
+      const missing=initial.archive.reason.startsWith('未找到历史行情存档。')
+      const panel=missing?'.performance .archive-welcome':'.performance .flag.error'
+      await wait(panel)
       assert.equal(await page.locator('#performance canvas').count(),0)
-      console.log('通过：历史库缺失时显示错误，未自动切换至合成数据')
+      assert.ok((await page.locator('.performance').innerText()).includes(initial.archive.reason))
+      if(missing){
+        assert.equal(await page.locator('.performance .flag.error').count(),0)
+        assert.equal(await page.locator('.archive-welcome .primary').innerText(),'使用示例数据')
+        await shot('welcome')
+        await page.locator('.archive-welcome [data-act="settings"]').click()
+        await wait('#dialog[open] [data-mode="archive"]')
+        await page.locator('#dialog [data-act="close"]').first().click()
+        await wait('.mode.archive')
+      }
       await goto('?lang=en#home')
-      await wait('html[lang="en"] .performance .flag.error')
+      await wait('html[lang="en"] '+panel)
       assert.equal(new URL(page.url()).searchParams.has('lang'),false)
+      if(missing){
+        assert.match(await page.locator(panel).innerText(),/synthetic/i)
+        assert.match(await page.locator(panel).innerText(),/No local archive found/)
+        await shot('welcome-en')
+        await page.setViewportSize({width:390,height:844})
+        assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),390)
+        await shot('welcome-mobile')
+        await page.setViewportSize({width:1440,height:960})
+      }
+      console.log('通过：区分未安装和损坏的存档，手动选择来源前不加载合成行情')
       await page.getByRole('button',{name:'Use demo data',exact:true}).click()
       await wait('.mode.demo')
       await act('language')

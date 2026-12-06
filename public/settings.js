@@ -36,7 +36,7 @@ export function settingsBody(s){
     <p>${tr('在线行情使用 Tushare 日线和涨跌停价。历史存档和示例行情无需 Token。','Online mode uses Tushare daily bars and price limits. Archive and demo data work without a token.')}</p>
     ${testRow('market',c.market)}
   </div>
-  <div class="config-privacy">${icon('Lock',14)}<span>${tr('密钥仅保存在本机服务端。测试会请求对应服务，可能消耗额度。使用模型时会向所填地址发送研究问题和必要的上下文。','Keys are stored on your local server. Connection tests call the selected provider and may use credits. Your model receives your question and relevant context.')}</span></div>
+  <div class="config-privacy">${icon('Lock',14)}<span>${globalThis.location?.protocol==='quantlab:'?tr('密钥由 Windows 加密，保存在当前用户的电脑上。','Windows encrypts keys for this user on this computer. '):tr('密钥保存在本机服务端的明文配置文件中。','Keys are stored in a plaintext file on your local server. ')}${tr('测试会请求对应服务，可能消耗额度。使用模型时会向所填地址发送研究问题和必要的上下文。','Connection tests call the selected provider and may use credits. Your model receives your question and relevant context.')}</span></div>
   <div class="config-footer"><span id="save-effect" aria-live="polite"></span>${btn('close',tr('取消','Cancel'),'','') }<button id="save-model" type="submit" class="btn primary">${tr('保存并启用','Save and enable')}</button></div>
   </form>`
 }

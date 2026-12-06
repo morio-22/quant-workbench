@@ -6,6 +6,9 @@ node_modules/
 *.log
 connections.env
 connections.env.*.tmp
+connections.enc
+connections.enc.*.tmp
+/dist/
 data/
 .cache/
 __pycache__/

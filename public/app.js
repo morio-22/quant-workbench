@@ -24,14 +24,27 @@ function putPlot(id,data,tab='price',count=0){
 async function fetchQuotes(symbol,dates=datesFor(s)){
  return api('bars?'+new URLSearchParams({mode:s.mode,symbol,...dates}))
 }
+function archiveSetup(reason){
+ const missing=reason?.startsWith('未找到历史行情存档。')
+ const actions=`<div class="source-actions">${btn('demo',tr('使用示例数据','Use demo data'),'FlaskConical','primary')}${btn('settings',tr('行情设置','Data settings'),'Settings')}</div>`
+ if(!missing)return `<div class="archive-problem">${flag(reason||tr('本地存档不可用，请重新导入或手动切换来源。','Archive unavailable. Import data or choose a different source.'),'error')}
+   <p>${tr('也可手动选择示例数据。示例价格由本机合成。','You can still choose demo data. Prices are synthetic and generated on this device.')}</p>${actions}</div>`
+ return `<div class="archive-welcome">
+   <div class="archive-welcome-body">
+     <span class="archive-welcome-mark">${icon('ChartSpline',28)}</span>
+     <h2>${tr('从示例行情开始研究','Start with demo data')}</h2>
+     <p>${tr('用本机生成的模拟日线分析走势、查看回撤或回测自己的交易规则。选择本地分析，无需账号和密钥。','Explore trends, measure drawdowns or backtest your own rules on synthetic daily prices. Local analysis needs no account or API key.')}</p>
+     ${actions}
+   </div>
+   <div class="archive-welcome-note">${icon('Database',16)}<span>${location.protocol==='quantlab:'?tr('可选历史库位置','Optional archive location')+' · %APPDATA%&#92;QuantLab&#92;workspace&#92;market.sqlite':E(translate(reason))}</span></div>
+ </div>`
+}
 async function preview(){
  const ticket=++quoteSeq,node=$('.performance')
  if(!node||s.mode==='real')return
  graphs.get('performance')?.destroy()
  if(s.mode==='archive'&&!s.data.archive.available){
-   node.innerHTML=flag(s.data.archive.reason||tr('本地存档不可用，请重新导入或手动切换来源。','Archive unavailable. Import data or choose a different source.'),'error')
-     +'<p>'+tr('想先试用？示例行情由本机合成，无需密钥。','Try the workbench with synthetic prices generated locally. No keys are required.')+'</p>'
-     +'<div class="flex">'+btn('demo',tr('使用示例数据','Use demo data'),'FlaskConical','primary')+btn('settings',tr('切换行情来源','Change data source'),'Database')+'</div>'
+   node.innerHTML=archiveSetup(s.data.archive.reason)
    return
  }
  node.innerHTML=loading()

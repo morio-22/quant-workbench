@@ -1,0 +1,36 @@
+{
+  "appId": "org.quantlab.workbench",
+  "productName": "QuantLab",
+  "electronVersion": "45.6.1",
+  "asar": true,
+  "npmRebuild": false,
+  "files": [
+    "desktop/main.mjs", "desktop/protocol.mjs", "desktop/quantlab.ico",
+    "public/*.html", "public/*.js", "public/*.css", "public/*.svg",
+    "server/*.mjs", "!server/start.mjs",
+    "LICENSE", "LICENSE-lucide.txt", "package.json"
+  ],
+  "electronFuses": {
+    "runAsNode": false,
+    "enableNodeOptionsEnvironmentVariable": false,
+    "enableNodeCliInspectArguments": false,
+    "enableEmbeddedAsarIntegrityValidation": true,
+    "onlyLoadAppFromAsar": true
+  },
+  "win": {
+    "icon": "desktop/quantlab.ico",
+    "target": [{"target":"nsis","arch":["x64"]}]
+  },
+  "nsis": {
+    "artifactName": "QuantLab-Setup-${version}-x64.exe",
+    "oneClick": false,
+    "perMachine": false,
+    "allowElevation": false,
+    "allowToChangeInstallationDirectory": true,
+    "createDesktopShortcut": true,
+    "createStartMenuShortcut": true,
+    "deleteAppDataOnUninstall": false,
+    "installerLanguages": ["zh_CN","en_US"],
+    "displayLanguageSelector": true
+  }
+}

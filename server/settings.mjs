@@ -52,21 +52,42 @@ async function probeModel(env){
 }
 
 // 每个工作区独立加载后端环境覆盖值。并发运行只使用启动该任务时的快照。
-export function settingsStore(dataDir){
-  const file=join(dataDir,'connections.env')
+export function settingsStore(dataDir,secretStore){
+  // Desktop credentials belong to the OS account. Never import a web profile or its environment.
+  const encrypted=secretStore!==undefined
+  const file=join(dataDir,encrypted?'connections.enc':'connections.env')
   let overrides={}
   if(existsSync(file)){
-    const values=parseEnv(readFileSync(file,'utf8'))
+    let values
+    if(encrypted){
+      try{
+        if(!secretStore.isEncryptionAvailable())throw Error()
+        values=JSON.parse(secretStore.decryptString(readFileSync(file)))
+        if(!values||Array.isArray(values)||typeof values!=='object'||
+          Object.keys(values).some(k=>!fields.includes(k)||typeof values[k]!=='string'))throw Error()
+      }catch{
+        throw Error('无法解密桌面版接口设置。请使用保存时的系统账户重试。原配置未变。')
+      }
+    }else values=parseEnv(readFileSync(file,'utf8'))
     overrides=Object.fromEntries(fields.filter(k=>Object.hasOwn(values,k)).map(k=>[k,values[k]]))
   }
   function env(){
-    return Object.fromEntries(fields.map(k=>[k,overrides[k]??process.env[k]??'']))
+    return Object.fromEntries(fields.map(k=>[k,overrides[k]??(encrypted?'':process.env[k]??'')]))
   }
   function persist(next){
+    let payload
+    if(encrypted){
+      try{
+        if(!secretStore.isEncryptionAvailable())throw Error()
+        payload=secretStore.encryptString(JSON.stringify(next))
+        if(!Buffer.isBuffer(payload)||!payload.length)throw Error()
+      }catch{
+        throw Error('系统加密不可用，未保存桌面版接口设置。原配置未变。')
+      }
+    }else payload=fields.filter(k=>Object.hasOwn(next,k)).map(k=>k+"='"+next[k]+"'").join('\n')+'\n'
     const tmp=file+'.'+randomUUID()+'.tmp'
     try{
-      const text=fields.filter(k=>Object.hasOwn(next,k)).map(k=>k+"='"+next[k]+"'").join('\n')
-      writeFileSync(tmp,text+'\n',{flag:'wx',mode:0o600})
+      writeFileSync(tmp,payload,{flag:'wx',mode:0o600})
       renameSync(tmp,file)
     }catch{
       try{unlinkSync(tmp)}catch{}

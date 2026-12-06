@@ -1,5 +1,7 @@
 // Match complete system messages only. Keep identifiers, values and unknown text intact.
 const messages={
+  '系统加密不可用，未保存桌面版接口设置。原配置未变。':'System encryption is unavailable. Your previous settings are unchanged.',
+  '无法解密桌面版接口设置。请使用保存时的系统账户重试。原配置未变。':'Unable to decrypt settings. Retry with the original Windows account. Your settings are unchanged.',
   '仓位须大于 0':'Position size must be greater than 0.',
   '请填写策略名称（最多 60 字）':'Enter a strategy name of up to 60 characters.',
   '区间开始买入持有':'Buy and hold from the start of the period',

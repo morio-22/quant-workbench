@@ -197,10 +197,12 @@ async function body(req){
  check(value&&typeof value==='object'&&!Array.isArray(value),'请求格式错误');return value;
 }
 const types={'.html':'text/html','.css':'text/css','.js':'text/javascript','.svg':'image/svg+xml'};
-export async function createApp({dataDir=resolve('.local')}={}){
- const db=repository(dataDir),settings=settingsStore(dataDir);
-
- return createServer(async(req,res)=>{
+export async function createApp(options){
+ return createServer(createRequestHandler(options))
+}
+export function createRequestHandler({dataDir=resolve('.local'),secretStore}={}){
+ const db=repository(dataDir),settings=settingsStore(dataDir,secretStore);
+ return async(req,res)=>{
    const json=(x,status=200)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(x))};
    res.setHeader('X-Content-Type-Options','nosniff');
    res.setHeader('Cache-Control','no-store');
@@ -247,5 +249,5 @@ export async function createApp({dataDir=resolve('.local')}={}){
      }
      json({error:'接口不存在'},404);
    }catch(e){if(!res.headersSent)json({error:e.message},400);else res.end()}
- });
+ };
 }
