@@ -1,6 +1,6 @@
 {
   "name": "quant-research-workbench",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "productName": "QuantLab",
   "description": "A local workspace for historical A-share research and reproducible backtests",
   "author": "morio-22",
@@ -15,6 +15,7 @@
     "dist:win": "electron-builder --config desktop/build.json --win nsis --x64 --publish never",
     "test:desktop": "node scripts/desktop-check.mjs",
     "test": "node --test",
+    "test:access": "node scripts/access-browser-check.mjs",
     "test:browser": "node scripts/browser-check.mjs",
     "test:language": "node scripts/language-browser-check.mjs",
     "test:settings": "node scripts/settings-browser-check.mjs"

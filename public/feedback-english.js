@@ -19,7 +19,7 @@ const messages={
   '请输入有效的起止日期，开始日不能晚于结束日。':'Enter valid dates with the start on or before the end date.',
   '请输入有效的六位沪深北 A 股代码。':'Enter a valid six-digit Shanghai, Shenzhen or Beijing A-share ticker.',
   '请明确选择示例行情或真实行情。':'Select demo or real market data.',
-  '未找到历史行情存档。请先导入日线库或检查后端 ARCHIVE_DB。':'No local archive found. Import the daily bars or check ARCHIVE_DB on the server.',
+  '未找到历史行情存档。请在侧栏选择「添加历史行情库」。':'No local archive found. Select Add archive in the sidebar.',
   '历史行情存档结构不完整，请检查导入结果。':'The archive schema is incomplete. Check the import.',
   '历史行情存档元数据不完整或统计不一致，请重新检查导入结果。':'Archive metadata is incomplete or the counts disagree. Check the import.',
   '历史行情存档读取失败，请检查数据库文件和读取权限。':'Could not read the archive. Check the database file and read permissions.',

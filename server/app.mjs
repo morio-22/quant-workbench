@@ -1,3 +1,4 @@
+import {accountGate} from './access.mjs';
 import {createServer} from 'node:http';
 import {mkdirSync,readdirSync,readFileSync,writeFileSync,renameSync} from 'node:fs';
 import {join,resolve,extname} from 'node:path';
@@ -10,7 +11,7 @@ import {archiveInfo,searchArchive,archiveBars} from './archive.mjs';
 import {research} from './research.mjs';
 
 import {settingsStore,hasModel} from './settings.mjs';
-const loadBars=async (scope,env)=>scope.mode==='archive'?archiveBars(scope):getBars(scope,env);
+const loadBars=async (scope,env,archivePath)=>scope.mode==='archive'?archiveBars(scope,archivePath):getBars(scope,env);
 const baseline=defaultStrategy;
 const hashOf=bars=>createHash('sha256').update(JSON.stringify(bars)).digest('hex');
 import {validateStrategy,validateAssumptions,runBacktest} from './engine.mjs';
@@ -76,7 +77,7 @@ function repository(dir){
  return {save,record,versions,runs,get};
 }
 
-async function execute(db,input,send,env){
+async function execute(db,input,send,env,archivePath){
  const {mode,start,end,prompt,history}=input;
  const planner=input.planner??(mode==='real'?'model':'local');
  const recent=Array.isArray(history)?history.slice(-8).filter(x=>['user','assistant'].includes(x?.role)&&typeof x.content==='string').map(x=>({role:x.role,content:x.content.slice(0,2000)})):[];
@@ -107,7 +108,7 @@ async function execute(db,input,send,env){
        load:async args=>{
          check(args.mode===mode,'请求的数据源与当前选择不一致');
          scope(args,true);
-         return loadBars(args,env)
+         return loadBars(args,env,archivePath)
        },step,capital:assumptions.capital,commission:assumptions.commission,minFee:assumptions.minFee,slip:assumptions.slip});
      if(task?.type==='analysis'){
        const {report,bars,message}=task;
@@ -159,7 +160,7 @@ async function execute(db,input,send,env){
    step('validate_strategy','规则校验通过 · v'+version);
    send({type:'version',version:v});
    step('get_bars','获取 '+symbol+' 的日线行情','running');
-   const response=await loadBars({mode,symbol,start,end},env);
+   const response=await loadBars({mode,symbol,start,end},env,archivePath);
    ({source,adjustment,notes}=response);
    const bars=response.bars;
    check(bars?.length>=2,'区间内有效日线不足，请扩大日期范围');
@@ -200,8 +201,8 @@ const types={'.html':'text/html','.css':'text/css','.js':'text/javascript','.svg
 export async function createApp(options){
  return createServer(createRequestHandler(options))
 }
-export function createRequestHandler({dataDir=resolve('.local'),secretStore}={}){
- const db=repository(dataDir),settings=settingsStore(dataDir,secretStore);
+export function createRequestHandler({dataDir=resolve('.local'),secretStore,openURL}={}){
+ const authorize=accountGate({dataDir,openURL}),workspaces=new Map();
  return async(req,res)=>{
    const json=(x,status=200)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(x))};
    res.setHeader('X-Content-Type-Options','nosniff');
@@ -211,22 +212,32 @@ export function createRequestHandler({dataDir=resolve('.local'),secretStore}={})
      check(/^(localhost|127\.0\.0\.1)(:\d+)?$/.test(req.headers.host||''),'仅允许本地访问');
      if(req.headers.origin)check(req.headers.origin==='http://'+req.headers.host,'不允许跨站请求');
      const url=new URL(req.url,'http://localhost'),path=url.pathname;
+     let db,settings,archivePath;
+     if(path.startsWith('/api/')){
+       const profile=await authorize({req,res,path,json,body});
+       if(!profile)return;
+       archivePath=profile.archivePath;
+       if(!workspaces.has(profile.id)){
+         workspaces.set(profile.id,{db:repository(profile.dir),settings:settingsStore(profile.dir,secretStore)});
+       }
+       ({db,settings}=workspaces.get(profile.id));
+     }
      if(req.method==='GET'){
        if(path==='/api/state'){
          const mode=checkMode(url.searchParams.get('mode'));
          const entries=db.runs.filter(r=>r.mode===mode&&!r.seed);
          return json({mode,defaults:baseline(),runs:entries.filter(r=>r.kind!=='analysis'),
            analyses:entries.filter(r=>r.kind==='analysis'),versions:db.versions.filter(r=>r.mode===mode&&!r.seed),
-           archive:archiveInfo(),config:settings.config()});
+           archive:archiveInfo(archivePath),config:settings.config()});
        }
        if(path==='/api/archive/search'){
-         return json(searchArchive(url.searchParams.get('q')||'',Number(url.searchParams.get('limit')||30),Number(url.searchParams.get('offset')||0)));
+         return json(searchArchive(url.searchParams.get('q')||'',Number(url.searchParams.get('limit')||30),Number(url.searchParams.get('offset')||0),archivePath));
        }
        if(path==='/api/bars'){
          const {mode,symbol,start,end}=Object.fromEntries(url.searchParams);
          check(mode!=='real','在线行情由明确发起的分析或回测请求获取');
          scope({mode,symbol,start,end},true);
-         const result=await loadBars({mode,symbol,start,end});
+         const result=await loadBars({mode,symbol,start,end},undefined,archivePath);
          return json({...result,mode,symbol,start,end,hash:hashOf(result.bars)});
        }
        if(path.startsWith('/api/run/'))return json(db.get(path.slice(9),checkMode(url.searchParams.get('mode'))));
@@ -243,7 +254,7 @@ export function createRequestHandler({dataDir=resolve('.local'),secretStore}={})
        if(path==='/api/run'){
          checkMode(input.mode);
          res.writeHead(200,{'Content-Type':'application/x-ndjson; charset=utf-8'});
-         await execute(db,input,event=>res.write(JSON.stringify(event)+'\n'),settings.env());
+         await execute(db,input,event=>res.write(JSON.stringify(event)+'\n'),settings.env(),archivePath);
          return res.end();
        }
      }

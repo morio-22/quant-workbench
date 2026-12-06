@@ -1,11 +1,13 @@
 /** Run against a development Electron executable with an isolated, disposable profile. */
 import assert from 'node:assert/strict'
+import {randomUUID} from 'node:crypto'
 import {existsSync} from 'node:fs'
 import {mkdir,mkdtemp,readFile,realpath,rm} from 'node:fs/promises'
 import {createRequire} from 'node:module'
 import {tmpdir} from 'node:os'
 import {join,resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
+import {fixtureArchive} from './archive-fixture.mjs'
 
 const require=createRequire(import.meta.url)
 const {_electron}=require('playwright')
@@ -16,6 +18,7 @@ const workspace=join(profile,'workspace')
 const env={...process.env,ARCHIVE_DB:join(profile,'absent.sqlite'),DATA_DIR:workspace}
 for(const key of ['MODEL_BASE_URL','MODEL_NAME','MODEL_API_KEY','TUSHARE_TOKEN','ELECTRON_RUN_AS_NODE'])delete env[key]
 const fakeKey='desktop-check-only-invalid-credential'
+const email='desktop-check@example.invalid',password=randomUUID()
 const errors=[]
 let desktop
 
@@ -29,30 +32,56 @@ async function launch(){
   const page=await desktop.firstWindow()
   page.setDefaultTimeout(15000)
   page.on('pageerror',err=>errors.push(err.message))
-  await page.locator('header .mode').waitFor()
+  await page.locator('#access-email').waitFor()
+  assert.equal(await page.locator('header .mode').count(),0)
+  assert.equal(await page.evaluate(()=>sessionStorage.getItem('quantSession')),null)
+  assert.equal(await page.evaluate(async()=>(await fetch('/api/state?mode=demo')).status),401)
   assert.deepEqual(await page.evaluate(()=>[
     location.protocol,location.host,typeof window.require,typeof window.process
   ]),['quantlab:','app','undefined','undefined'])
   return page
 }
 
-async function api(page,settings){
-  const result=await page.evaluate(async input=>{
+async function api(page,settings,path='/api/state?mode=demo'){
+  const result=await page.evaluate(async({input,path})=>{
+    if(!sessionStorage.quantSession)throw Error('Missing local session')
+    const headers={Authorization:'Bearer '+sessionStorage.quantSession}
     const response=input
-      ? await fetch('/api/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(input)})
-      : await fetch('/api/state?mode=demo')
+      ? await fetch('/api/settings',{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify(input)})
+      : await fetch(path,{headers})
     const data=await response.json()
     if(!response.ok)throw Error(data.error||'Unexpected response '+response.status)
     return data
-  },settings)
+  },{input:settings,path})
   assert.ok(!JSON.stringify(result).includes(fakeKey),'Returned a raw credential')
   return result
 }
 
+async function authenticate(page,register){
+  if(register)await page.locator('#access-toggle').click()
+  await page.locator('#access-email').fill(email)
+  await page.locator('#access-password').fill(password)
+  if(register)await page.locator('#access-confirm').fill(password)
+  await page.locator('#access-submit').click()
+  await page.locator('#archive-skip').waitFor()
+  assert.equal(await page.locator('#archive-consent').isChecked(),false)
+  assert.equal(await page.locator('#archive-submit').isDisabled(),true)
+  const account=await api(page,null,'/api/account')
+  assert.equal(account.email,email)
+  assert.match(account.id,/^[a-f0-9-]{36}$/)
+  await page.locator('#archive-skip').click()
+  await page.locator('header .mode').waitFor()
+  assert.equal((await api(page)).archive.available,false)
+  return account.id
+}
+
 try{
   const page=await launch()
+  await page.locator('html[lang="zh-CN"] #access-email').waitFor()
+  const accountId=await authenticate(page,true)
+  const accountDir=join(workspace,'profiles',accountId)
+  console.log('PASS: Registration, mandatory login, unauthenticated API denial and opt-in archive prompt')
   await page.locator('html[lang="zh-CN"] header .mode.archive').waitFor()
-  assert.match(await page.locator('.archive-welcome-note').innerText(),/market\.sqlite/)
   const initial=await api(page)
   assert.equal(initial.archive.available,false)
   assert.equal(initial.config.model,false)
@@ -116,14 +145,16 @@ try{
 
   const saved=await api(page,{kind:'model',action:'save',baseUrl:'https://example.invalid/v1',model:'desktop-fixture',key:fakeKey})
   assert.equal(saved.config.model,true)
-  const encrypted=await readFile(join(workspace,'connections.enc'))
+  const encrypted=await readFile(join(accountDir,'connections.enc'))
   assert.ok(encrypted.length>0)
   for(const encoding of ['utf8','utf16le'])assert.ok(!encrypted.includes(Buffer.from(fakeKey,encoding)))
   assert.equal(existsSync(join(workspace,'connections.env')),false)
+  assert.equal(existsSync(join(accountDir,'connections.env')),false)
   await desktop.close()
   desktop=undefined
 
   const reopened=await launch()
+  assert.equal(await authenticate(reopened,false),accountId)
   await reopened.locator('html[lang="en"] header .mode.demo').waitFor()
   await reopened.locator('#performance canvas').waitFor()
   const restored=await api(reopened)
@@ -134,8 +165,29 @@ try{
   assert.equal((await api(reopened,{kind:'model',action:'clear'})).config.model,false)
   assert.equal((await api(reopened)).config.model,false)
   assert.equal(existsSync(join(workspace,'connections.env')),false)
-  assert.deepEqual(errors,[])
+  assert.equal(existsSync(join(accountDir,'connections.env')),false)
   console.log('PASS: Encrypted credentials, restart persistence, unchanged results and credential removal')
+
+  const fixture=join(profile,'synthetic.sqlite')
+  fixtureArchive(fixture)
+  await reopened.locator('#open-archive').click()
+  await reopened.locator('#archive-import-tab').click()
+  await reopened.locator('#archive-file').setInputFiles(fixture)
+  assert.equal(await reopened.locator('#archive-consent').isChecked(),false)
+  assert.equal(await reopened.locator('#archive-submit').isDisabled(),true)
+  assert.equal((await api(reopened,null,'/api/state?mode=archive')).archive.available,false)
+  await reopened.locator('#archive-consent').check()
+  await reopened.locator('#archive-submit').click()
+  await reopened.waitForFunction(async()=>{
+    if(!sessionStorage.quantSession)return false
+    const response=await fetch('/api/state?mode=archive',{headers:{Authorization:'Bearer '+sessionStorage.quantSession}})
+    return response.ok&&(await response.json()).archive.available
+  },null,{polling:250})
+  const {archive}=await api(reopened,null,'/api/state?mode=archive')
+  assert.equal(archive.source,'Synthetic test fixture')
+  assert.equal(archive.rowCount,2)
+  assert.deepEqual(errors,[])
+  console.log('PASS: Local fixture was installed only after explicit consent')
 }finally{
   await desktop?.close()
   await rm(profile,{recursive:true,force:true,maxRetries:5,retryDelay:250})

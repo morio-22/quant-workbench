@@ -2,7 +2,7 @@
 
 QuantLab is an open-source workbench for learning how an AI agent can investigate historical prices and test a trading hypothesis. It uses daily bars for mainland Chinese A-shares and supports English and Simplified Chinese.
 
-Start with synthetic data and local analysis. No account, API key or paid service is required for the demo. The workbench runs on one machine and has no brokerage connection or live order routing.
+Start with synthetic data and local analysis. Create an offline local account to get started. The demo needs no API key or paid service. The workbench runs on one machine and has no brokerage connection or live order routing.
 
 ![Research overview with a synthetic price series and the research prompt panel](docs/images/overview.png)
 
@@ -10,7 +10,7 @@ Start with synthetic data and local analysis. No account, API key or paid servic
 
 ## Windows desktop
 
-The Windows x64 installer includes its own runtime. Open QuantLab from the Start menu, choose **English** in the top bar if needed, then select **Use demo data**. No background web server or separate Node.js installation is needed.
+The Windows x64 installer includes its own runtime. Open QuantLab from the Start menu, choose **English** if needed and select **Create a local account**. After signing in, select **Not now**, then **Use demo data** for an offline demo. No background web server or separate Node.js installation is needed.
 
 This is an unsigned community build. Windows may display an unknown-publisher warning. Verify the SHA-256 digest against the copy supplied with the installer before deciding whether to run it.
 
@@ -18,11 +18,25 @@ The desktop app keeps its own profile, separate from the browser edition.
 
 | Item | Location and behavior |
 | --- | --- |
-| Studies and versions | Local JSON files under `%APPDATA%\QuantLab\workspace`. They may contain prompts and daily bars. |
+| Studies and versions | Local JSON files under `%APPDATA%\QuantLab\workspace\profiles\<id>`. They may contain prompts and daily bars. |
 | API credentials | Windows encrypts `connections.enc` for the current user through Electron safeStorage. Other programs running as the same user can still pose a risk. |
-| Optional price archive | Put a compatible `market.sqlite` in that workspace and restart. The installer contains no historical archive. |
+| Optional price archive | Add a compatible SQLite file after signing in. The installer contains no price archive. |
 
 Use **API settings** inside the app to configure a provider. Desktop mode ignores web credentials and keeps the renderer separate from Node.js. The interface communicates with the research engine through an internal protocol without a listening TCP port. Research records and exports are not encrypted by the app. Uninstalling preserves your profile.
+
+### Local sign-in and optional data
+
+Both editions require an email address and a password of 8–128 characters. The email is a local identifier. No email is sent and there is no cloud sync, verification or password reset. Use a unique password and store it safely. Each edition keeps its own `accounts.sqlite` with random salts and scrypt password hashes. A session expires after 12 hours or when the backend stops. Use **Sign out** in the sidebar to revoke it immediately.
+
+Each local account has a separate directory for studies, credentials and prices. This protects access through the application. Anyone with sufficient filesystem access can still read or change local files. For shared computers, use separate operating system accounts. Keep the web server on loopback.
+
+After sign-in, an account without an archive sees **Download historical data?**. No link is contacted until you choose a source, check the consent box and submit. **Not now** takes you to the workspace. Use **Add archive** in the sidebar at any time while the archive is missing.
+
+- **Import a file** copies a compatible `market.sqlite` to this profile. The original stays in place. The file stays on this computer.
+- **Download from URL** requires an authorized direct HTTPS link and a trusted SHA-256 checksum. Obtain both from your provider. A reference checksum for the earlier 2024–2025 database is prefilled. Replace it for a different file. QuantLab does not persist the URL or bundle a download endpoint. Private network targets and redirects are blocked.
+- Both paths limit files to 512 MiB and check SQLite integrity, schema and metadata before installation. A failed check leaves no active archive. An existing file is never overwritten. A successful check does not establish a license or validate market data quality.
+
+**Upgrading from 1.4** leaves existing files in place. New accounts do not inherit earlier research, startup credentials or databases. Re-enter credentials in **API settings**. If you have permission, select your existing `market.sqlite` using **Import a file**. Never share a private database with the source or installer.
 
 ### Build from source on Windows
 
@@ -54,7 +68,7 @@ npm start
 
 On Windows, you can also run `npm.cmd start` or double-click `start.cmd`. Open the [English workspace](http://127.0.0.1:4317/?lang=en#home). The [default URL](http://127.0.0.1:4317/) starts in Chinese on first use. The language button in the top bar saves your preference in this browser.
 
-On a fresh checkout, select **Use demo data** on the overview. The optional historical archive is deliberately excluded from Git. Demo data and local analysis work offline without credentials. A missing archive or provider error never triggers a silent switch to simulated prices.
+On a fresh checkout, create a local account, choose **Not now** and select **Use demo data** on the overview. The optional historical archive is deliberately excluded from Git. Demo data and local analysis work offline without provider credentials. A missing archive or provider error never triggers a silent switch to simulated prices.
 
 ## Try a research question
 
@@ -93,9 +107,9 @@ For an experiment, change just the commission in the editor and rerun the same d
 
 Open [API settings](http://127.0.0.1:4317/?lang=en#settings) and enter the model base URL, model ID and key, or a Tushare token. Either integration works independently. **Test connection** sends a probe and may consume provider quota. Saving applies the configuration immediately. A data source change clears the current draft.
 
-In the browser edition, the local server stores credentials in plaintext in `.local/connections.env` by default. Use this application in a trusted single-user environment. Keep that file, the study directory and any exported snapshots private. Saved keys are never returned to the form. To configure web startup values instead, copy [.env.example](.env.example) to `.env` and restart. Settings saved in the interface take precedence over startup values.
+In the browser edition, the local server stores credentials in plaintext in `.local/profiles/<id>/connections.env` by default. Use this application in a trusted single-user environment. Keep that file, the study directory and any exported snapshots private. Saved keys are never returned to the form. To select a web data directory or port, copy [.env.example](.env.example) to `.env` and restart. Signed-in profiles do not inherit provider keys from the server environment.
 
-The optional `ARCHIVE_DB` setting points to a compatible SQLite archive. The importer in `scripts/import_archive.py` expects a specific historical file layout and calendar. It does not download prices. See `test/archive.test.mjs` for the schema used in test fixtures.
+The importer in `scripts/import_archive.py` expects a specific historical file layout and calendar. It does not download prices. See `test/archive.test.mjs` for the schema used in test fixtures.
 
 ## How to read a backtest
 
@@ -127,18 +141,19 @@ Browser checks use Chrome and Playwright with temporary study directories.
 
 ```sh
 npm ci
+npm run test:access
 npm run test:browser
 npm run test:settings
 npm run test:language
 ```
 
-The browser checks exercise the research flow, API settings, language switching and version comparison. Provider tests use local fixtures and simulated responses. Live model and Tushare credentials have not been verified.
+The browser checks exercise registration, sign-in, consent, isolation, failed checksums, local import, the research flow, API settings, language switching and version comparison. The download test uses a synthetic SQLite stream. No live private archive URL was tested. Provider tests use local fixtures and simulated responses. Live model and Tushare credentials have not been verified.
 
 ## Contributing
 
 Questions, reproducible bug reports and small pull requests are welcome. For issues involving a calculation, include a minimal synthetic example, the expected result and the actual result. Run the relevant tests before submitting a change.
 
-Keep credentials, personal research, private market data and exported snapshots out of issues and pull requests. Use the demo source when sharing screenshots. This is a single-user application. Keep the server on the loopback interface and do not expose it to the public internet.
+Keep credentials, personal research, private market data and exported snapshots out of issues and pull requests. Use the demo source when sharing screenshots. This application is designed for trusted local use. Keep the server on the loopback interface and do not expose it to the public internet.
 
 ## License
 

@@ -24,9 +24,9 @@ class ArchiveError extends Error {}
 const requireValue = (condition, message) => { if (!condition) throw new ArchiveError(message) }
 
 // 一次请求只打开一个只读句柄。结束即关闭，便于离线更新或重新导入时原子替换文件。
-function read(use) {
-  const path = process.env.ARCHIVE_DB?.trim() || defaultPath
-  requireValue(existsSync(path), '未找到历史行情存档。请先导入日线库或检查后端 ARCHIVE_DB。')
+function read(use, file) {
+  const path = file || process.env.ARCHIVE_DB?.trim() || defaultPath
+  requireValue(existsSync(path), '未找到历史行情存档。请在侧栏选择「添加历史行情库」。')
   let db
   try {
     db = new DatabaseSync(path, { readOnly: true, allowExtension: false })
@@ -62,8 +62,8 @@ function read(use) {
   }
 }
 
-export function archiveInfo() {
-  try { return read((db, info) => info) }
+export function archiveInfo(file) {
+  try { return read((db, info) => info, file) }
   catch (error) { return { available:false, reason:error.message } }
 }
 
@@ -81,7 +81,7 @@ function predicate(q) {
     : { where:'WHERE 0', params:[] }
 }
 
-export function searchArchive(q = '', limit = 30, offset = 0) {
+export function searchArchive(q = '', limit = 30, offset = 0, file) {
   requireValue(typeof q === 'string' && q.length <= 80, '查询词过长或格式不正确。')
   const size = Number(limit), skip = Number(offset)
   requireValue(Number.isSafeInteger(size) && size > 0 && Number.isSafeInteger(skip) && skip >= 0, '分页参数不正确。')
@@ -91,7 +91,7 @@ export function searchArchive(q = '', limit = 30, offset = 0) {
     const items = db.prepare('SELECT ' + fields + ' FROM symbols ' + where + ' ORDER BY code LIMIT ? OFFSET ?')
       .all(...params, Math.min(size, 100), skip).map(withName)
     return { total, items }
-  })
+  }, file)
 }
 
 function instrument(db, symbol) {
@@ -114,7 +114,7 @@ function rowStatus(row) {
   return 'ok'
 }
 
-export function archiveBars({ mode, symbol, start, end }) {
+export function archiveBars({ mode, symbol, start, end }, file) {
   requireValue(mode === 'archive', '请明确选择历史存档模式。')
   requireValue(dateOK(start) && dateOK(end) && start <= end, '请选择有效的起止日期。')
   return read((db, info) => {
@@ -141,5 +141,5 @@ export function archiveBars({ mode, symbol, start, end }) {
     ]
     if (security.kind === 'index') notes.push('这是指数序列，仅供行情分析，不可用作交易标的。')
     return { bars, source:info.source, adjustment:'复权口径未核实', notes, quality, security, datasetHash:info.datasetHash }
-  })
+  }, file)
 }

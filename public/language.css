@@ -86,3 +86,11 @@ html[lang="en"] .heading h1{letter-spacing:-.035em}
  html[lang="en"] .connection-heading .modecard{padding-inline:4px}
  html[lang="en"] .coverage-grid{grid-template-columns:1fr 1fr}
 }
+
+#logout{width:100%;text-align:left;min-width:0;color:inherit}
+#logout .avatar{flex-shrink:0}
+#logout>div:last-child{min-width:0}
+#logout b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#logout:hover small,#logout:focus-visible small{color:var(--primary,#146552);text-decoration:underline}
+.aside-foot{padding-top:16px}
+@media(max-width:550px){.source-actions .btn{flex:1 1 auto}}

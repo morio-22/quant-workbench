@@ -6,8 +6,46 @@ import {join} from 'node:path'
 import {tmpdir} from 'node:os'
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
+import {DatabaseSync} from 'node:sqlite'
 import {createApp} from '../server/app.mjs'
 import {replay} from '../server/replay.mjs'
+import {getBars} from '../server/market.mjs'
+import {fixtureArchive} from './archive-fixture.mjs'
+import {registerTestSession} from './test-session.mjs'
+
+// Exercise both years, the ambiguous ticker and the capital check without reading a private archive.
+async function researchFixture(file){
+  const {bars}=await getBars({mode:'demo',symbol:'600036',start:'2024-01-02',end:'2025-12-31'})
+  const days=Array.from({length:485},(_,i)=>bars[Math.round(i*(bars.length-1)/484)].date)
+  const codes=['000905','000905.SH','600519','600036']
+  fixtureArchive(file)
+  const db=new DatabaseSync(file)
+  try{
+    db.exec('BEGIN; DELETE FROM bars; DELETE FROM symbols')
+    const update=db.prepare('UPDATE meta SET value=? WHERE key=?')
+    const count=days.length*codes.length
+    for(const [key,value] of Object.entries({start:days[0],end:days.at(-1),calendarDays:days.length,
+        rowCount:count,validCount:count,symbolCount:codes.length}))update.run(String(value),key)
+    const symbol=db.prepare('INSERT INTO symbols VALUES(?,?,?,?,?,?,?,?,?,?)')
+    const bar=db.prepare('INSERT INTO bars VALUES(?,?,?,?,?,?,?,?,?)')
+    const dataset=createHash('sha256')
+    for(const code of codes){
+      const hash=createHash('sha256')
+      for(const [i,date] of days.entries()){
+        const close=(code==='600519'?1500:32)+Math.round(240*Math.sin(i/8))/100
+        const row=[code,date,close,close+1,close-1,close,10000,close*10000,'ok']
+        bar.run(...row)
+        hash.update(JSON.stringify(row))
+      }
+      const digest=hash.digest('hex')
+      dataset.update(digest)
+      symbol.run(code,code==='000905'?'SZ':'SH',code.endsWith('.SH')?'index':'stock',
+        days[0],days.at(-1),days.length,days.length,0,0,digest)
+    }
+    update.run(dataset.digest('hex'),'datasetHash')
+    db.exec('COMMIT')
+  }finally{db.close()}
+}
 
 const {chromium}=createRequire(import.meta.url)('playwright')
 const dataDir=await mkdtemp(join(tmpdir(),'quant-browser-'))
@@ -34,11 +72,63 @@ try{
     await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))))
     await page.screenshot({path:join(process.env.SCREENSHOT_DIR,file+'.png'),fullPage:true,animations:'disabled'})
   }
+  const privateGet=await registerTestSession(page,root)
   await goto()
   await wait('.mode')
-  const initial=await (await page.request.get(root+'api/state?mode=archive')).json()
+  const initial=await (await privateGet('/api/state?mode=archive')).json()
   await wait('.mode.archive')
-  if(initial.archive.available){
+  assert.equal(initial.archive.available,false)
+  assert.equal(initial.config.model,false)
+  assert.equal(initial.config.market,false)
+  assert.match(initial.archive.reason,/^(?:未添加历史行情库|未找到历史行情存档。)/)
+  assert.doesNotMatch(initial.archive.reason,/ARCHIVE_DB/)
+  const panel='.performance .archive-welcome'
+  await wait(panel)
+  assert.equal(await page.locator('#performance canvas').count(),0)
+  assert.equal(await page.locator('.performance .flag.error').count(),0)
+  assert.match(await page.locator(panel).innerText(),/未添加历史行情库/)
+  assert.equal(await page.locator('.archive-welcome .primary').innerText(),'添加历史行情库')
+  assert.equal(await page.locator('.archive-welcome [data-act="demo"]').innerText(),'使用示例数据')
+  await shot('welcome')
+  await page.locator('.archive-welcome [data-act="settings"]').click()
+  await wait('#dialog[open] [data-mode="archive"]')
+  await page.locator('#dialog [data-act="close"]').first().click()
+  await wait('.mode.archive')
+  await goto('?lang=en#home')
+  await wait('html[lang="en"] '+panel)
+  assert.equal(new URL(page.url()).searchParams.has('lang'),false)
+  assert.match(await page.locator(panel).innerText(),/locally generated demo data|synthetic/i)
+  assert.match(await page.locator(panel).innerText(),/Downloads require your consent/i)
+  assert.match(await page.locator(panel).innerText(),/No local archive found/)
+  await shot('welcome-en')
+  await page.setViewportSize({width:390,height:844})
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),390)
+  await shot('welcome-mobile')
+  await page.setViewportSize({width:1440,height:960})
+  await page.getByRole('button',{name:'Use demo data',exact:true}).click()
+  await wait('.mode.demo')
+  await act('language')
+  await wait('html[lang="zh-CN"] .mode.demo')
+  await wait('#performance canvas')
+  console.log('通过：新账号无旧库或接口配置，手动选择示例后才加载合成行情')
+  {
+    const file=join(dataDir,'research-fixture.sqlite')
+    await researchFixture(file)
+    await page.locator('#open-archive').click()
+    await page.locator('#archive-import-tab').click()
+    await page.locator('#archive-file').setInputFiles(file)
+    assert.equal(await page.locator('#archive-consent').isChecked(),false)
+    assert.equal(await page.locator('#archive-submit').isDisabled(),true)
+    await page.locator('#archive-consent').check()
+    await page.locator('#archive-submit').click()
+    await page.locator('#archive-submit').waitFor({state:'detached'})
+    const {archive}=await (await privateGet('/api/state?mode=archive')).json()
+    assert.equal(archive.available,true)
+    assert.equal(archive.source,'Synthetic test fixture')
+    assert.equal(archive.rowCount,485*4)
+    await wait('header .mode.archive')
+    await page.reload({waitUntil:'commit'})
+    await wait('header .mode.archive')
     await wait('#performance canvas')
     await shot('overview')
     for(const [tab,title] of [['dd','价格回撤'],['k','日线'],['price','收盘价']]){
@@ -48,6 +138,7 @@ try{
     await click('行情中心')
     await wait('#marketplot canvas')
     await page.locator('#lookup').fill('000905')
+    await page.locator('[data-act="inspect"]').nth(2).waitFor({state:'detached'})
     await contains('中证500')
     assert.equal(await page.locator('[data-act="inspect"]').count(),2)
     await page.locator('[data-act="inspect"][data-id="000905.SH"]').click()
@@ -120,41 +211,6 @@ try{
     await page.locator('[data-mode="demo"]').click()
     await wait('#performance canvas')
     console.log('通过：存档搜索、同号指数隔离、研究报告、追问、刷新回看和用户自定义回测')
-  }else{
-    if(await page.locator('.mode.archive').count()){
-      const missing=initial.archive.reason.startsWith('未找到历史行情存档。')
-      const panel=missing?'.performance .archive-welcome':'.performance .flag.error'
-      await wait(panel)
-      assert.equal(await page.locator('#performance canvas').count(),0)
-      assert.ok((await page.locator('.performance').innerText()).includes(initial.archive.reason))
-      if(missing){
-        assert.equal(await page.locator('.performance .flag.error').count(),0)
-        assert.equal(await page.locator('.archive-welcome .primary').innerText(),'使用示例数据')
-        await shot('welcome')
-        await page.locator('.archive-welcome [data-act="settings"]').click()
-        await wait('#dialog[open] [data-mode="archive"]')
-        await page.locator('#dialog [data-act="close"]').first().click()
-        await wait('.mode.archive')
-      }
-      await goto('?lang=en#home')
-      await wait('html[lang="en"] '+panel)
-      assert.equal(new URL(page.url()).searchParams.has('lang'),false)
-      if(missing){
-        assert.match(await page.locator(panel).innerText(),/synthetic/i)
-        assert.match(await page.locator(panel).innerText(),/No local archive found/)
-        await shot('welcome-en')
-        await page.setViewportSize({width:390,height:844})
-        assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),390)
-        await shot('welcome-mobile')
-        await page.setViewportSize({width:1440,height:960})
-      }
-      console.log('通过：区分未安装和损坏的存档，手动选择来源前不加载合成行情')
-      await page.getByRole('button',{name:'Use demo data',exact:true}).click()
-      await wait('.mode.demo')
-      await act('language')
-      await wait('html[lang="zh-CN"] .mode.demo')
-    }
-    await wait('#performance canvas')
   }
   await click('新建研究')
   await say('给这只股票设计一条策略：股价较近 60 个交易日最高收盘价回落至少 10%，且重新站上 20 日均线时买入；跌破均线时退出。与买入持有比较。')

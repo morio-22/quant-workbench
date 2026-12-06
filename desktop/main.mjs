@@ -22,8 +22,6 @@ function focusWindow(){
 
 async function start(){
   const workspace=join(app.getPath('userData'),'workspace')
-  // The distributed app never reads a developer checkout's database or .env.
-  if(app.isPackaged)process.env.ARCHIVE_DB=join(workspace,'market.sqlite')
   const local=session.defaultSession
   local.setPermissionRequestHandler((_contents,_permission,reply)=>reply(false))
   local.setPermissionCheckHandler(()=>false)

@@ -42,8 +42,10 @@ async function client(t,dir){
     server.once('error',reject);
     server.listen(socketPath,()=>{server.off('error',reject);resolve()});
   });
+  let token
   const send=(path,body,origin='http://127.0.0.1')=>new Promise((resolve,reject)=>{
     const headers={Host:'127.0.0.1',Origin:origin,'Content-Type':'application/json'};
+    if(token)headers.Authorization='Bearer '+token
     const req=request({socketPath,path:'/api/'+path,method:body?'POST':'GET',headers,agent:false},res=>{
       let output='';
       res.setEncoding('utf8');
@@ -59,6 +61,9 @@ async function client(t,dir){
     req.on('error',reject);
     req.end(body?JSON.stringify(body):undefined);
   });
+  const account=await send(dir?'account/login':'account/register',{email:'test@example.test',password:'a good password'})
+  token=account.token
+  assert.ok(token)
   return {dataDir,close,send,config:async()=>(await send('state?mode=archive')).config,
     settings:(action,params,origin)=>send('settings',{action,...params},origin)};
 }

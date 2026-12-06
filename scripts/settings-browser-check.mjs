@@ -5,6 +5,7 @@ import {mkdtemp, rm, mkdir} from 'node:fs/promises'
 import {join} from 'node:path'
 import {tmpdir} from 'node:os'
 import assert from 'node:assert/strict'
+import {registerTestSession} from './test-session.mjs'
 
 const {chromium}=createRequire(import.meta.url)('playwright')
 // 隔离本次进程，测试不应沿用用户现有的服务或登录信息。
@@ -94,8 +95,9 @@ try{
     await click('[data-act="settings"]:visible')
     await el('#dialog[open] #model-key').waitFor()
   }
+  const privateGet=await registerTestSession(page,root)
   const state=async()=>{
-    const res=await page.request.get(root+'/api/state?mode=demo')
+    const res=await privateGet('/api/state?mode=demo')
     assert.equal(res.ok(),true)
     const text=await res.text()
     assert.ok(!text.includes(key),'状态响应含密钥')
@@ -154,7 +156,7 @@ try{
   await el('main .logs .log.done').waitFor()
   const {analyses}=await state()
   assert.equal(analyses.length,1)
-  const report=await (await page.request.get(root+'/api/run/'+analyses[0].id+'?mode=demo')).json()
+  const report=await (await privateGet('/api/run/'+analyses[0].id+'?mode=demo')).json()
   assert.equal(report.planner,'model')
   assert.equal(report.mode,'demo')
   assert.ok(report.report.tools.includes('trend'))

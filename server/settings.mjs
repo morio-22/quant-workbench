@@ -72,7 +72,7 @@ export function settingsStore(dataDir,secretStore){
     overrides=Object.fromEntries(fields.filter(k=>Object.hasOwn(values,k)).map(k=>[k,values[k]]))
   }
   function env(){
-    return Object.fromEntries(fields.map(k=>[k,overrides[k]??(encrypted?'':process.env[k]??'')]))
+    return Object.fromEntries(fields.map(k=>[k,overrides[k]??'']))
   }
   function persist(next){
     let payload

@@ -5,6 +5,7 @@ import {createRequire} from 'node:module'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {createApp} from '../server/app.mjs'
+import {registerTestSession} from './test-session.mjs'
 
 const {chromium}=createRequire(import.meta.url)('playwright')
 for(const key of ['MODEL_BASE_URL','MODEL_NAME','MODEL_API_KEY','TUSHARE_TOKEN'])delete process.env[key]
@@ -64,6 +65,7 @@ try{
   const kpis=()=>page.locator('.kpis strong').allInnerTexts()
   const versions=()=>page.locator('.comparison tbody td.number').allInnerTexts()
   const draft='先保留这个问题。 Keep this unsent draft <600519>.'
+  await registerTestSession(page,root)
   await page.goto(root,{waitUntil:'commit'})
   await heading('研究总览')
   await click('header .mode')

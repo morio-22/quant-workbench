@@ -12,7 +12,9 @@ const make=(path,body)=>new Request(root+path,body?{
 async function workspace(t){
   const dataDir=await mkdtemp(join(tmpdir(),'quantlab-protocol-'))
   t.after(()=>rm(dataDir,{recursive:true,force:true}))
-  return desktopHandler({dataDir})
+  const handle=desktopHandler({dataDir})
+  const {token}=await (await handle(make('/api/account/register',{email:'test@example.test',password:'a good password'}))).json()
+  return req=>{req.headers.set('authorization','Bearer '+token);return handle(req)}
 }
 test('Desktop rejects external locations, foreign origins and unexpected methods',async t=>{
   const handle=await workspace(t)

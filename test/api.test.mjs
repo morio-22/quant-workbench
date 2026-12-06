@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtemp,rm} from 'node:fs/promises';
+import {link,mkdir,mkdtemp,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {randomUUID} from 'node:crypto';
@@ -23,9 +23,11 @@ async function client(t,seed=false){
    server.once('error',reject);
    server.listen(socketPath,()=>{server.off('error',reject);resolve()});
  });
- return async (path,body)=>{
+ let token
+ const send=async (path,body)=>{
    const text=await new Promise((resolve,reject)=>{
      const headers={Host:'127.0.0.1'};
+     if(token)headers.Authorization='Bearer '+token;
      if(body)headers['Content-Type']='application/json';
      const req=request({socketPath,path:'/api/'+path,method:body?'POST':'GET',headers,agent:false},res=>{
        let output='';
@@ -40,6 +42,17 @@ async function client(t,seed=false){
    if(path==='run')return text.trim().split('\n').map(x=>JSON.parse(x));
    return JSON.parse(text);
  }
+ const user=await send('account/register',{email:'fixture@example.test',password:'test password'})
+ token=user.token
+ assert.ok(token)
+ if(seed==='archive'){
+   // Opt-in integration fixture for developers who already have the private dataset.
+   const dir=join(dataDir,'profiles',user.id)
+   await mkdir(dir,{recursive:true})
+   try{await link(process.env.ARCHIVE_DB||new URL('../data/market.sqlite',import.meta.url),join(dir,'market.sqlite'))}
+   catch(e){if(!['ENOENT','EXDEV','EPERM'].includes(e.code))throw e}
+ }
+ return send
 }
 test('自然语言运行、修改参数、保存与回看不覆盖原策略和原行情',async t=>{
  const api=await client(t);
@@ -99,7 +112,7 @@ test('空研究库不填充策略或虚构历史，单纯分析不生成策略�
  assert.ok((await api('run/'+x.id+'?mode=archive')).error)
 })
 test('历史存档与合成隔离，代码及指数同号不混，越界拒绝，用户规则仍可回测',async t=>{
- const api=await client(t)
+ const api=await client(t,'archive')
  const state=await api('state?mode=archive')
  if(!state.archive?.available){t.skip('本机未安装历史存档');return}
  const arg={...selection,mode:'archive',start:'2024-01-02',planner:'local'}
@@ -140,10 +153,7 @@ test('真实模型复杂修订只产生差异提案，不能先落版、取数�
  const v=await api('version',{...real,strategy:defaults});
  const proposed={...defaults,buy:'close > MA(10) AND volume > 50000',position:60};
  const env={MODEL_API_KEY:'test-key',MODEL_BASE_URL:'https://model.invalid/v1',MODEL_NAME:'fixture'};
- for(const [k,value] of Object.entries(env)){
-   const saved=process.env[k];process.env[k]=value;
-   t.after(()=>{if(saved===undefined)delete process.env[k];else process.env[k]=saved});
- }
+ assert.ok((await api('settings',{kind:'model',action:'save',key:env.MODEL_API_KEY,baseUrl:env.MODEL_BASE_URL,model:env.MODEL_NAME})).ok)
  t.mock.method(globalThis,'fetch',async()=>Response.json({choices:[{message:{content:JSON.stringify({action:'run',strategy:proposed})}}]}));
  const event=(await api('run',{...real,studyId:v.studyId,strategy:defaults,prompt:'在买入条件中加入成交量过滤，使用10天均线并降低仓位'})).at(-1);
  assert.equal(event.type,'proposal');
@@ -154,7 +164,7 @@ test('真实模型复杂修订只产生差异提案，不能先落版、取数�
 });
 
 test('指数只分析，可连续追问。提案里的沪市指数也不能截断为深市股票下单',async t=>{
- const api=await client(t)
+ const api=await client(t,'archive')
  if(!(await api('state?mode=archive')).archive.available){t.skip('无本机存档');return}
  const arg={...selection,mode:'archive',start:'2024-01-02',symbol:'000905.SH',planner:'local'}
  const event=(await api('run',{...arg,prompt:'按年度比较收益和波动率'})).at(-1)
@@ -170,9 +180,7 @@ test('新研究只含研究和成本假设，模型不能在没给买卖条件�
  const fields=defaultStrategy()
  assert.equal(fields.buy,'');assert.equal(fields.sell,'');assert.equal(fields.name,'')
  const env={MODEL_API_KEY:'mock',MODEL_BASE_URL:'https://model.invalid/v1',MODEL_NAME:'fixture'}
- for(const [k,v] of Object.entries(env)){
-  const saved=process.env[k];process.env[k]=v;t.after(()=>{if(saved===undefined)delete process.env[k];else process.env[k]=saved})
- }
+ assert.ok((await api('settings',{kind:'model',action:'save',key:env.MODEL_API_KEY,baseUrl:env.MODEL_BASE_URL,model:env.MODEL_NAME})).ok)
  const unsolicited={...fields,name:'模型擅自给的规则',buy:'close > open',sell:'close < open'}
  t.mock.method(globalThis,'fetch',async()=>Response.json({choices:[{message:{content:JSON.stringify({action:'run',strategy:unsolicited})}}]}))
  for(const text of ['给我制定能赚钱的策略','跌破20日均线时退出','现在直接回测','自己设计一套买入和卖出条件','帮我选择买入卖出时机']){
@@ -186,9 +194,7 @@ test('新研究只含研究和成本假设，模型不能在没给买卖条件�
 test('模型规划与行情来源独立。用户问题经过三轮工具决策、记录和离线复算，不生成策略',async t=>{
  const api=await client(t)
  const env={MODEL_API_KEY:'local-test-key',MODEL_BASE_URL:'https://mock.invalid/v1',MODEL_NAME:'fixture'}
- for(const [k,v] of Object.entries(env)){
-  const saved=process.env[k];process.env[k]=v;t.after(()=>{if(saved===undefined)delete process.env[k];else process.env[k]=saved})
- }
+ assert.ok((await api('settings',{kind:'model',action:'save',key:env.MODEL_API_KEY,baseUrl:env.MODEL_BASE_URL,model:env.MODEL_NAME})).ok)
  const transcript=[],answers=[
   {action:'inspect',tools:['trend']},
   {action:'inspect',tools:['drawdown']},

@@ -21,9 +21,14 @@ export function desktopHandler(options) {
     }
     const {pathname,search}=new URL(request.url)
     if(pathname.startsWith('//'))return new Response('Not found',{status:404})
+    const abort=new AbortController()
+    const headers={host:'localhost'}
+    for(const key of ['content-type','authorization','x-archive-consent','x-archive-size']){
+      if(request.headers.has(key))headers[key]=request.headers.get(key)
+    }
     const req={
       method:request.method, url:pathname+search,
-      headers:{host:'localhost','content-type':request.headers.get('content-type')},
+      headers, signal:AbortSignal.any([request.signal,abort.signal]),
       async *[Symbol.asyncIterator]() {
         if(request.body) yield* request.body
       }
@@ -38,7 +43,7 @@ export function desktopHandler(options) {
           for(const [key,value] of Object.entries(extra))headers.set(key,value)
           const body=new ReadableStream({
             start(stream){controller=stream},
-            cancel(){closed=true}
+            cancel(){closed=true;abort.abort()}
           })
           this.headersSent=true
           resolve(new Response(body,{status,headers}))

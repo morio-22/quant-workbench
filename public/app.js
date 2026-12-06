@@ -1,3 +1,4 @@
+import {loginWorkspace,sessionFetch,addArchive,logout} from './session.js'
 import {tr,english,translate,setLanguage,securityName,symbolQuery} from './i18n.js'
 import {settingsBody,bindSettings} from './settings.js'
 import {modeNames,agentNames,datesFor,quickPreview,market,universe,marketDetail,reportView,chartSpec,qualityDialog} from './research.js'
@@ -12,8 +13,10 @@ if(['en','zh'].includes(entryUrl.searchParams.get('lang'))){
  entryUrl.searchParams.delete('lang')
  history.replaceState(null,'',entryUrl.href)
 }
-const savedMode=Object.hasOwn(modeNames,localStorage.quantSourceV2)?localStorage.quantSourceV2:null
-const s={mode:savedMode||'archive',planner:localStorage.quantPlanner==='model'?'model':'local',lookup:'',offset:0,inspect:'600519',data:null,fold:localStorage.quantFold==='1',mobile:false,
+const user=await loginWorkspace()
+const sourceKey='quantSourceV2:'+user.id,plannerKey='quantPlanner:'+user.id
+const savedMode=Object.hasOwn(modeNames,localStorage[sourceKey])?localStorage[sourceKey]:null
+const s={user,mode:savedMode||'archive',planner:localStorage[plannerKey]==='model'?'model':'local',lookup:'',offset:0,inspect:'600519',data:null,fold:localStorage.quantFold==='1',mobile:false,
   page:'home',history:false,tab:0,busy:false,messages:[],quickSymbol:'600519',feature:'',draft:null,cache:new Map()}
 const graphs=new Map(),plots=new Map()
 let querySeq=0,quoteSeq=0,lookupTimer
@@ -26,17 +29,17 @@ async function fetchQuotes(symbol,dates=datesFor(s)){
 }
 function archiveSetup(reason){
  const missing=reason?.startsWith('未找到历史行情存档。')
- const actions=`<div class="source-actions">${btn('demo',tr('使用示例数据','Use demo data'),'FlaskConical','primary')}${btn('settings',tr('行情设置','Data settings'),'Settings')}</div>`
+ const actions=`<div class="source-actions">${btn('open-archive',tr('添加历史行情库','Add archive'),'Database','primary')}${btn('demo',tr('使用示例数据','Use demo data'),'FlaskConical')}${btn('settings',tr('行情设置','Data settings'),'Settings')}</div>`
  if(!missing)return `<div class="archive-problem">${flag(reason||tr('本地存档不可用，请重新导入或手动切换来源。','Archive unavailable. Import data or choose a different source.'),'error')}
    <p>${tr('也可手动选择示例数据。示例价格由本机合成。','You can still choose demo data. Prices are synthetic and generated on this device.')}</p>${actions}</div>`
  return `<div class="archive-welcome">
    <div class="archive-welcome-body">
      <span class="archive-welcome-mark">${icon('ChartSpline',28)}</span>
-     <h2>${tr('从示例行情开始研究','Start with demo data')}</h2>
-     <p>${tr('用本机生成的模拟日线分析走势、查看回撤或回测自己的交易规则。选择本地分析，无需账号和密钥。','Explore trends, measure drawdowns or backtest your own rules on synthetic daily prices. Local analysis needs no account or API key.')}</p>
+     <h2>${tr('未添加历史行情库','No local archive found')}</h2>
+     <p>${tr('可以选择本机文件或填写授权下载地址。没有行情库时，也可以选择本机生成的示例数据，体验分析和回测。','Import a file or use an authorized download link. You can also explore analysis and backtests with locally generated demo data.')}</p>
      ${actions}
    </div>
-   <div class="archive-welcome-note">${icon('Database',16)}<span>${location.protocol==='quantlab:'?tr('可选历史库位置','Optional archive location')+' · %APPDATA%&#92;QuantLab&#92;workspace&#92;market.sqlite':E(translate(reason))}</span></div>
+   <div class="archive-welcome-note">${icon('Database',16)}<span>${tr('历史库仅供当前账户使用，未经同意不会下载。','The archive belongs to this profile. Downloads require your consent.')}</span></div>
  </div>`
 }
 async function preview(){
@@ -88,7 +91,7 @@ function toast(text){
  timer=setTimeout(()=>n.classList.remove('visible'),3300)
 }
 async function api(path,post){
- const response=await fetch('/api/'+path,post?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(post)}:{})
+ const response=await sessionFetch('/api/'+path,post?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(post)}:{})
  const value=await response.json()
  if(!response.ok)throw Error(value.error||'服务暂时不可用')
  return value
@@ -246,7 +249,7 @@ async function applyConnection(types,op){
  readEditor()
  if(types.includes('model')){
    s.planner=clear?'local':'model'
-   localStorage.quantPlanner=s.planner
+   localStorage[plannerKey]=s.planner
  }
  if(types.includes('market')&&!clear&&s.mode!=='real'){
    await changeSource('real')
@@ -262,7 +265,7 @@ function settings(){
 async function changeSource(mode){
  if(mode===s.mode)return
  const next=await api('state?mode='+mode)
- s.mode=mode;localStorage.quantSourceV2=mode;s.quickSymbol='600519';s.analysis=null;s.lookup='';s.offset=0
+ s.mode=mode;localStorage[sourceKey]=mode;s.quickSymbol='600519';s.analysis=null;s.lookup='';s.offset=0
  s.last=s.feature=s.left=s.right=s.current=s.draft=null;s.cache.clear();s.messages=[];s.data=next
  preset();go('home')
 }
@@ -314,7 +317,7 @@ async function run(prompt){
    $('.chat').innerHTML=chat(s);mountLab()
  }
  try{
-   const response=await fetch('/api/run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)})
+   const response=await sessionFetch('/api/run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)})
    if(!response.ok)throw Error((await response.json()).error)
    const reader=response.body.pipeThrough(new TextDecoderStream()).getReader()
    let pending='',ended=false
@@ -446,7 +449,7 @@ async function act(el){
   }
   case 'planner':{
     const text=$('#prompt')?.value
-    readEditor();s.planner=mode;localStorage.quantPlanner=mode;$('#dialog').close()
+    readEditor();s.planner=mode;localStorage[plannerKey]=mode;$('#dialog').close()
     await render(text)
     break
   }
@@ -459,6 +462,14 @@ async function act(el){
   }
   case 'settings':settings();break
   case 'close':$('#dialog').close();break
+  case 'logout':await logout();break
+  case 'open-archive':
+    if(await addArchive()){
+      if(s.mode==='archive'){await refresh();preset();go('home')}
+      else await changeSource('archive')
+      toast(tr('历史行情库已添加','Archive added'))
+    }
+    break
   case 'demo':await changeSource('demo');break
   case 'help':case 'dsl':info(a);break
   case 'mode':
