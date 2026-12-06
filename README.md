@@ -1,8 +1,8 @@
 # QuantLab
 
-QuantLab is a local research workbench for mainland Chinese A-shares. Ask a question about a stock, inspect the daily bars behind the answer, or describe your own trading rules and compare two backtests. The interface supports English and Simplified Chinese.
+QuantLab is an open-source workbench for learning how an AI agent can investigate historical prices and test a trading hypothesis. It uses daily bars for mainland Chinese A-shares and supports English and Simplified Chinese.
 
-The workbench runs on one machine. It has no brokerage connection or live order routing.
+Start with synthetic data and local analysis. No account, API key or paid service is required for the demo. The workbench runs on one machine and has no brokerage connection or live order routing.
 
 ![Research overview with a synthetic price series and the research prompt panel](docs/images/overview.png)
 
@@ -31,6 +31,17 @@ On a fresh checkout, select **Use demo data** on the overview. The optional hist
 5. Change the moving average window and run the study again. **Strategy Comparison** keeps both versions and flags different date ranges. Results from tuning on the same period are in-sample.
 
 ![Backtest showing the benchmark, performance metrics and the exact rules used](docs/images/backtest.png)
+
+## Learn by tracing a run
+
+How can you tell whether a backtest used information from the future? Open a trade and compare its signal date with its fill date. Then follow the same run through the code.
+
+1. [Request handling](server/app.mjs) routes the question to [research tools](server/research.mjs) or the [strategy planner](server/agent.mjs). Trace a question about drawdown, then repeat with an explicit entry and exit. Only the second request needs a trading rule.
+2. [Market data](server/market.mjs) supplies the bars for the selected source. Look at the dates and prices available to the engine on each step.
+3. In [the backtest engine](server/engine.mjs), find `runBacktest`. A pending order can fill at the open before the engine evaluates a new closing signal. Follow the cash, share count and fees for the first fill.
+4. Run `node --test test/engine.test.mjs`. The [engine tests](test/engine.test.mjs) include a check that changes future bars and verifies earlier indicators, trades and portfolio values stay the same.
+
+For an experiment, change just the commission in the editor and rerun the same dates. Compare the fill quantities as well as the net returns. With a fixed budget, higher costs can change how many whole lots the account can afford.
 
 ## Choose the data and the agent separately
 
@@ -89,4 +100,12 @@ npm run test:language
 
 The browser checks exercise the research flow, API settings, language switching and version comparison. Provider tests use local fixtures and simulated responses. Live model and Tushare credentials have not been verified.
 
-Icons are distributed under the [Lucide license](LICENSE-lucide.txt).
+## Contributing
+
+Questions, reproducible bug reports and small pull requests are welcome. For issues involving a calculation, include a minimal synthetic example, the expected result and the actual result. Run the relevant tests before submitting a change.
+
+Keep credentials, personal research, private market data and exported snapshots out of issues and pull requests. Use the demo source when sharing screenshots. This is a single-user application. Keep the server on the loopback interface and do not expose it to the public internet.
+
+## License
+
+QuantLab is released under the [MIT License](LICENSE). The bundled icons retain their [Lucide and Feather licenses](LICENSE-lucide.txt). The repository does not grant rights to third-party market data or access to any model provider.
