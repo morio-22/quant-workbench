@@ -33,23 +33,10 @@ jobs:
           $installer = Get-ChildItem dist/QuantLab-Setup-*-x64.exe
           if (@($installer).Count -ne 1) { throw 'Expected a single installer' }
           $target = Join-Path $env:RUNNER_TEMP 'QuantLabSmoke'
-          $profileDir = Join-Path $env:RUNNER_TEMP 'QuantLabProfile'
           $setup = Start-Process -FilePath $installer.FullName -WindowStyle Hidden -ArgumentList "/S /D=$target" -Wait -PassThru
           if ($setup.ExitCode -ne 0) { throw 'Installation failed' }
           $exe = Join-Path $target 'QuantLab.exe'
-          $proc = Start-Process -FilePath $exe -WindowStyle Hidden -ArgumentList "--user-data-dir=$profileDir" -PassThru
-          try {
-            for ($i=0; $i -lt 45; $i++) {
-              Start-Sleep -Seconds 1
-              $proc.Refresh()
-              if ($proc.HasExited) { throw 'Desktop exited during startup' }
-              if ($proc.MainWindowTitle -match 'QuantLab' -and (Test-Path "$profileDir/workspace")) { break }
-            }
-            if (!$proc.MainWindowTitle -or !(Test-Path "$profileDir/workspace")) { throw 'No workspace window' }
-            Write-Output 'The installed app opened its workspace.'
-          } finally {
-            if (!$proc.HasExited) { $null=$proc.CloseMainWindow() }
-          }
+          node scripts/installed-check.mjs "$exe"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: QuantLab-Windows-x64
