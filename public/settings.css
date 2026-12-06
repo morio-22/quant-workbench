@@ -1,0 +1,46 @@
+#dialog:has(.config-panel){width:min(632px,94vw);max-height:94dvh}
+#dialog:has(.config-panel)>.bar{background:#fff;position:sticky;top:0;z-index:3}
+#dialog:has(.config-panel) .dialogbody{padding:0}
+.config-panel{color:var(--ink);font-size:13px}
+.connection{padding:20px 24px 18px}
+.connection+.connection{border-top:1px solid var(--line)}
+.connection-title,.connection-heading,.config-label,.credential-row,.mode-pills,.config-footer,.config-privacy{display:flex;align-items:center;gap:8px;min-width:0}
+.connection-heading,.config-label{justify-content:space-between}
+.connection-title>svg{color:var(--green)}
+.connection-title h3{margin:0;font-size:15px}
+.connection-state{color:#6c7b87;background:#f0f3f6;border-radius:5px;font-size:11px;padding:2px 6px}
+.connection-state.set{color:#087456;background:var(--soft)}
+.mode-pills{padding:3px;gap:2px;background:#f2f5f7;border-radius:9px}
+.mode-pills .modecard{width:auto;font-size:12px;border-radius:6px;padding:5px 11px;line-height:1.5;margin:0;white-space:nowrap;color:var(--text);border:0}
+.mode-pills .modecard.chosen{color:var(--green);background:white;box-shadow:0 1px 4px #1738341c;font-weight:600}
+.mode-pills .modecard:hover{color:var(--green)}
+.config-panel .connection p{margin:10px 0 13px;font-size:12px;line-height:1.7;color:#627280}
+.endpoint-fields{display:grid;grid-template-columns:1.38fr 1fr;gap:12px;margin-bottom:13px}
+.config-field{display:grid;min-width:0;gap:6px;font-size:12px;font-weight:500}
+.config-field input{font-size:13px;min-width:0;width:100%;font-weight:400;min-height:37px}
+.credential-row input{flex:1}
+.probe{padding-inline:13px;flex-shrink:0}
+.remove-credential{font-weight:400;color:#b94d47;font-size:12px}
+.connection-result{font-size:12px;color:var(--dim);overflow-wrap:anywhere;font-weight:400}
+.connection-result:empty{display:none}
+.connection-result.success{color:#00805d}
+.connection-result.error{color:#be3541}
+.connection-result.warning{color:#98570a}
+.config-privacy{color:#647684;font-size:12px;align-items:flex-start;background:#f5f8fa;margin:0 24px 18px;padding:11px 12px;border-radius:8px;line-height:1.65}
+.config-privacy svg{flex:none;margin-top:3px}
+.config-footer{background:white;position:sticky;bottom:0;padding:14px 24px;border-top:1px solid var(--line);justify-content:flex-end;flex-wrap:wrap}
+#save-effect{flex:1;color:var(--dim);font-size:12px}
+@media(max-width:580px){
+  #dialog:has(.config-panel)>.bar{padding-inline:16px;min-height:48px}
+  .connection{padding:14px 16px}
+  .connection-heading{align-items:flex-start;flex-direction:column;gap:9px}
+  .connection .mode-pills{width:100%}
+  .mode-pills .modecard{flex:1;padding:5px 4px}
+  .endpoint-fields{grid-template-columns:minmax(0,1fr);gap:10px;margin-bottom:10px}
+  .config-panel .connection p{margin:7px 0 10px}
+  .config-privacy{margin:0 16px 14px}
+  .config-footer{padding:10px 16px;gap:6px}
+  #save-effect{flex-basis:100%}
+  .config-footer .primary{flex:1}
+  .probe{padding-inline:10px}
+}

@@ -1,0 +1,67 @@
+.language-switch{color:var(--text);border:1px solid #dce3e7;border-radius:7px;font-size:12px;line-height:1.5;padding:4px 10px;flex:none;background:white}
+.language-switch:hover{background:var(--soft);border-color:#acd9cb}
+html[lang="en"] .facts span{white-space:normal}
+html[lang="en"] .firstrow .inputbox em{overflow:hidden;text-overflow:ellipsis;max-width:50%;white-space:nowrap}
+html[lang="en"] .connection-title{flex-wrap:wrap}
+html[lang="en"] .ideas button{white-space:normal;text-align:left}
+html[lang="en"] .ideas button svg{flex-shrink:0}
+html[lang="en"] .klabel{white-space:normal}
+html[lang="en"] .costs summary{flex-wrap:wrap}
+html[lang="en"] .field>span:first-child{flex-wrap:wrap}
+html[lang="en"] .formfoot{flex-wrap:wrap}
+html[lang="en"] .quote{row-gap:5px}
+html[lang="en"] .tabs{overflow-x:auto;scrollbar-width:thin}
+html[lang="en"] .config-footer{flex-wrap:wrap}
+html[lang="en"] .firstrow .inputbox input{min-width:0}
+html[lang="en"] .rowtitle b{max-width:184px}
+html[lang="en"] .mode-pills .modecard{padding:5px 8px}
+html[lang="en"] .market-note{overflow-wrap:anywhere}
+html[lang="en"] .chat .bar{flex-wrap:wrap}
+html[lang="en"] .coverage-grid b{overflow-wrap:anywhere}
+html[lang="en"] .titlepair{flex-wrap:wrap}
+html[lang="en"] .heading h1{letter-spacing:-.035em}
+@media(max-width:1130px){
+ html[lang="en"] .bar{flex-wrap:wrap}
+ html[lang="en"] .kpis.compact{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:11px}
+ html[lang="en"] .compact>div:nth-child(3){border-left:none}
+ html[lang="en"] .header-end{gap:8px}
+ html[lang="en"] .formfoot{gap:6px;padding-inline:10px}
+ html[lang="en"] .formfoot .btn{font-size:12px;padding-inline:8px}
+}
+@media(max-width:970px){
+ html[lang="en"] header .help{font-size:0;gap:0}
+ html[lang="en"] header>.flex:first-child .crumb,html[lang="en"] header>.flex:first-child>svg,html[lang="en"] header>.flex:first-child>.divider{display:none}
+}
+@media(max-width:735px){
+ header .header-end{flex:none}
+ header>.flex:first-child{min-width:0}
+ header>.flex:first-child>b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ header .divider,.header-end .help,header .crumb,header>.flex:first-child>svg{display:none}
+ .language-switch{padding:3px 6px}
+ html[lang="en"] .kpis.compact{padding-left:9px}
+ html[lang="en"] .titlepair{gap:3px 8px}
+ html[lang="en"] .field .inputbox em{font-size:11px}
+ html[lang="en"] .field>span:first-child{line-height:1.5}
+ html[lang="en"] .field.rule small{font-size:11px}
+ html[lang="en"] .market-range{flex-wrap:wrap}
+ html[lang="en"] .selectors .card .bar{gap:6px}
+ html[lang="en"] .editor .bar,.chat .bar{min-height:55px;height:auto;flex-wrap:wrap;row-gap:7px;padding-block:8px}
+ html[lang="en"] .editor .formfoot .btn{height:34px}
+}
+@media(max-width:550px){
+ html[lang="en"] .facts{grid-template-columns:1fr}
+ html[lang="en"] .credential-row .probe{padding-inline:9px;font-size:12px}
+ html[lang="en"] .credential-row .probe svg{display:none}
+ html[lang="en"] .market-main .bar h2{flex-wrap:wrap;gap:4px}
+ html[lang="en"] .analysis-panel .bar{flex-wrap:wrap;gap:5px;padding-block:9px}
+ html[lang="en"] .firstrow .inputbox em{display:none}
+ html[lang="en"] .grid2{grid-template-columns:repeat(2,minmax(0,1fr))}
+ html[lang="en"] .formbody input[type=date]{font-size:11px}
+ html[lang="en"] .config-privacy{font-size:11px}
+ html[lang="en"] .editor .formfoot .btn{font-size:11px;padding-inline:6px}
+ html[lang="en"] .editor .formfoot .btn svg{display:none}
+ html[lang="en"] .research-caption{overflow-wrap:anywhere}
+ html[lang="en"] .connection-heading{align-items:stretch}
+ html[lang="en"] .connection-heading .modecard{padding-inline:4px}
+ html[lang="en"] .coverage-grid{grid-template-columns:1fr 1fr}
+}
