@@ -15,7 +15,7 @@ const temp=await mkdtemp(join(tmpdir(),'quant-access-'))
 const alice='alice@example.test',bob='bob@example.test',password='LocalTest!2026'
 const url='https://archive.example.test/private.sqlite?token=fixture-only'
 const downloads=[],outside=[],errors=[],archivePosts=[]
-let browser,server
+let browser,server,logoutRequests=0
 try{
   const file=join(temp,'fixture.sqlite')
   fixtureArchive(file)
@@ -50,6 +50,7 @@ try{
       outside.push(target.origin)
       return route.abort()
     }
+    if(target.pathname==='/api/account/logout')logoutRequests++
     if(target.pathname.startsWith('/api/archive/')&&request.method()==='POST')archivePosts.push(target.pathname)
     return route.continue()
   })
@@ -65,7 +66,8 @@ try{
   async function shot(name){
     if(!process.env.SCREENSHOT_DIR)return
     await mkdir(process.env.SCREENSHOT_DIR,{recursive:true})
-    await page.screenshot({path:join(process.env.SCREENSHOT_DIR,'access-'+name+'.png'),fullPage:true,animations:'disabled'})
+    // Full-page captures can resize the mobile viewport and dismiss the fixed popover.
+    await page.screenshot({path:join(process.env.SCREENSHOT_DIR,'access-'+name+'.png'),fullPage:!name.startsWith('account-'),animations:'disabled'})
   }
   async function credentials(email,{register=false,secret=password}={}){
     if(register)await click('#access-toggle')
@@ -74,11 +76,74 @@ try{
     if(register)await el('#access-confirm').fill(secret)
     await click('#access-submit')
   }
+  async function accountMenu(email,lang){
+    const before=logoutRequests,token=await session(),desktop=page.viewportSize()
+    const menu=el('#account-menu'),toggle='#account-toggle'
+    const closed=async()=>{
+      await el('#account-menu[hidden]').waitFor({state:'attached'})
+      assert.equal(await menu.isVisible(),false)
+      assert.equal(await session(),token)
+      assert.equal(logoutRequests,before)
+    }
+    const open=async variant=>{
+      await closed()
+      await click('#account-toggle .avatar')
+      await wait('#account-menu:not([hidden])')
+      assert.ok((await menu.innerText()).includes(email))
+      assert.equal((await el('#account-menu [data-act="settings"]').innerText()).trim(),lang==='zh'?'接口设置':'API settings')
+      assert.equal((await el('#account-menu #logout').innerText()).trim(),lang==='zh'?'退出登录':'Sign out')
+      // Hit testing also catches a menu clipped by an ancestor or hidden behind a backdrop.
+      assert.ok(await menu.evaluate(node=>{
+        const {left,right,top,bottom}=node.getBoundingClientRect()
+        return left>=0&&top>=0&&right<=innerWidth&&bottom<=innerHeight&&
+          [left+12,right-12].every(x=>[top+12,bottom-12].every(y=>node.contains(document.elementFromPoint(x,y))))
+      }),variant+' account menu must be entirely accessible')
+      assert.equal(await session(),token)
+      assert.equal(logoutRequests,before)
+      if(variant)await shot('account-'+lang+'-'+variant)
+    }
+    await open('desktop')
+    await page.keyboard.press('Escape')
+    await closed()
+    await open()
+    await el('header').click({position:{x:2,y:2}})
+    await closed()
+    await open()
+    await click(toggle)
+    await closed()
+    await click('header [data-act="toggle"]')
+    await wait('.frame.fold')
+    await open('collapsed')
+    await click(toggle)
+    await closed()
+    await click('header [data-act="toggle"]')
+    await page.setViewportSize({width:390,height:740})
+    await click('header [data-act="toggle"]')
+    await wait('.frame.menu')
+    await open('mobile')
+    await click(toggle)
+    await closed()
+    await el('.mask').click({position:{x:370,y:120}})
+    await page.setViewportSize(desktop)
+    await open()
+    await click('#account-menu [data-act="settings"]')
+    await wait('#dialog[open] #model-key')
+    await page.keyboard.press('Escape')
+    await el('#dialog[open]').waitFor({state:'hidden'})
+    await closed()
+    await state()
+    console.log('PASS: '+lang+' account menu, dismissal, compact and mobile layouts, settings without signing out')
+  }
   async function logout(){
     const token=await session()
     assert.ok(token)
+    const before=logoutRequests
+    await click('#account-toggle')
+    await wait('#account-menu #logout')
+    assert.equal(logoutRequests,before)
     await click('#logout')
     await wait('#access-email')
+    assert.equal(logoutRequests,before+1)
     assert.equal(await session(),null)
     const stale=await page.request.get(root+'/api/state?mode=demo',{headers:{Authorization:'Bearer '+token}})
     assert.equal(stale.status(),401)
@@ -94,7 +159,7 @@ try{
   async function workspace(){
     await el('#archive-skip').waitFor({state:'detached'})
     await wait('header .mode')
-    await wait('#logout')
+    assert.equal(await el('#account-toggle').count(),1,'The avatar must open a menu instead of immediately signing out')
   }
   async function installed(){
     await workspace()
@@ -115,6 +180,7 @@ try{
   await shot('archive-zh')
   await click('#archive-skip')
   await workspace()
+  await accountMenu(alice,'zh')
   await click('#open-archive')
   await offer('是否下载历史行情库？')
   await click('#archive-skip')
@@ -186,6 +252,8 @@ try{
   await el('#archive-consent').check()
   await click('#archive-submit')
   await installed()
+  await accountMenu(bob,'en')
+  await logout()
   assert.deepEqual(downloads,[url,url])
   assert.deepEqual(outside,[])
   assert.deepEqual(errors,[])

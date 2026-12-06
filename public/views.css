@@ -113,7 +113,7 @@ fieldset{border:0;min-width:0;padding:0}
  .frame.fold{--side:72px}
  .fold aside{padding:0 10px}
  .fold .brand,.fold nav button,.fold .shortcut,.fold .account{padding-inline:0;justify-content:center}
- .fold .brand span,.fold nav span,.fold nav small,.fold .recent,.fold .shortcut span,.fold .account>div+div{display:none}
+ .fold .brand span,.fold nav span,.fold nav small,.fold .recent,.fold .shortcut span,.fold .account-copy,.fold .account>.icon{display:none}
 }
 @media(min-width:1550px){
  :root{--side:232px;--gap:24px}

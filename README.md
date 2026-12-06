@@ -26,7 +26,7 @@ Use **API settings** inside the app to configure a provider. Desktop mode ignore
 
 ### Local sign-in and optional data
 
-Both editions require an email address and a password of 8–128 characters. The email is a local identifier. No email is sent and there is no cloud sync, verification or password reset. Use a unique password and store it safely. Each edition keeps its own `accounts.sqlite` with random salts and scrypt password hashes. A session expires after 12 hours or when the backend stops. Use **Sign out** in the sidebar to revoke it immediately.
+Both editions require an email address and a password of 8–128 characters. The email is a local identifier. No email is sent and there is no cloud sync, verification or password reset. Use a unique password and store it safely. Each edition keeps its own `accounts.sqlite` with random salts and scrypt password hashes. A session expires after 12 hours or when the backend stops. Open the account menu by selecting your avatar at the bottom of the sidebar. Choose **Sign out** to revoke the session. Press Escape or click outside to close the menu and stay signed in.
 
 Each local account has a separate directory for studies, credentials and prices. This protects access through the application. Anyone with sufficient filesystem access can still read or change local files. For shared computers, use separate operating system accounts. Keep the web server on loopback.
 

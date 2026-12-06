@@ -378,9 +378,27 @@ function download(text,type,name){
  a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click()
  setTimeout(()=>URL.revokeObjectURL(a.href),1000)
 }
+// Keep the popover outside the scrolling sidebar, including its collapsed and mobile layouts.
+function closeAccount(focus=false){
+ const menu=$('#account-menu')
+ if(!menu||menu.hidden)return false
+ menu.hidden=true
+ const toggle=$('#account-toggle')
+ toggle.setAttribute('aria-expanded','false')
+ if(focus)toggle.focus({preventScroll:true})
+ return true
+}
+function toggleAccount(toggle){
+ if(closeAccount())return
+ const menu=$('#account-menu'),rect=toggle.getBoundingClientRect()
+ menu.hidden=false
+ toggle.setAttribute('aria-expanded','true')
+ menu.style.left=Math.max(12,Math.min(rect.left,innerWidth-menu.offsetWidth-12))+'px'
+ menu.style.top=Math.max(12,rect.top-menu.offsetHeight-8)+'px'
+}
 async function act(el){
  const {act:a,id,i,page,date,mode,n}=el.dataset
- if(s.busy&&!['goto','help','dsl','close','toggle'].includes(a))return toast(tr('研究正在运行，请稍候','A study is running. Please wait.'))
+ if(s.busy&&!['goto','help','dsl','close','toggle','account'].includes(a))return toast(tr('研究正在运行，请稍候','A study is running. Please wait.'))
  switch(a){
   case 'language':{
     const unsent=$('#prompt')?.value||''
@@ -462,6 +480,7 @@ async function act(el){
   }
   case 'settings':settings();break
   case 'close':$('#dialog').close();break
+  case 'account':toggleAccount(el);break
   case 'logout':await logout();break
   case 'open-archive':
     if(await addArchive()){
@@ -504,13 +523,21 @@ async function act(el){
   }
  }
 }
+document.addEventListener('focusin',e=>{
+ if(!e.target.closest('#account-toggle,#account-menu'))closeAccount()
+})
+window.addEventListener('resize',()=>closeAccount())
+document.addEventListener('scroll',e=>{if(e.target.matches?.('aside'))closeAccount()},{capture:true,passive:true})
 document.addEventListener('click',e=>{
  const el=e.target.closest('[data-act]')
+ if(!e.target.closest('#account-toggle,#account-menu'))closeAccount()
+ else if(el?.closest('#account-menu'))closeAccount(true)
  if(el)act(el).catch(error=>toast(error.message))
  if(e.target===$('#dialog')&&e.target.getBoundingClientRect().left>e.clientX)$('#dialog').close()
 })
 document.addEventListener('submit',e=>e.preventDefault())
 document.addEventListener('keydown',e=>{
+ if(e.key==='Escape'&&closeAccount(true)){e.preventDefault();return}
  if(e.key==='Escape'&&s.mobile){s.mobile=false;$('.frame').classList.remove('menu')}
  if(e.key!=='Enter'||e.isComposing)return
  if(e.target.id==='prompt'&&!e.shiftKey){e.preventDefault();$('.send').click()}

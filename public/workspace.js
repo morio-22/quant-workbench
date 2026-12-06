@@ -19,8 +19,19 @@ export function shell(s,body){
  <div class="aside-foot">
  ${s.data.archive.available?'':`<button class="shortcut" id="open-archive" data-act="open-archive" title="${tr('添加历史行情库','Add archive')}">${icon('Database',18)}<span>${tr('添加历史行情库','Add archive')}</span></button>`}
  <button class="shortcut" data-act="settings" title="${tr('接口设置','API settings')}">${icon('Settings',18)}<span>${tr('接口设置','API settings')}</span></button>
- <button type="button" class="account" id="logout" data-act="logout" title="${E(s.user.email)} · ${tr('退出登录','Sign out')}"><div class="avatar">${E(s.user.email[0].toUpperCase())}</div><div><b>${E(s.user.email)}</b><small>${tr('退出登录','Sign out')}</small></div></button></div>
+ <div class="account-divider"></div>
+ <button type="button" class="account" id="account-toggle" data-act="account" aria-expanded="false" aria-controls="account-menu"
+   aria-label="${tr('账户菜单','Account options')} · ${E(s.user.email)}" title="${tr('账户菜单','Account options')}">
+   <span class="avatar" aria-hidden="true">${E(s.user.email[0].toUpperCase())}</span>
+   <span class="account-copy"><b>${E(s.user.email)}</b><small>${tr('本机账户','Local account')}</small></span>
+   ${icon('ChevronsUpDown',16)}
+ </button></div>
  </aside>
+ <div id="account-menu" role="group" aria-label="${tr('账户菜单','Account options')}" hidden>
+   <div class="account-identity"><small>${tr('当前登录账户','Signed in as')}</small><b>${E(s.user.email)}</b></div>
+   <button type="button" data-act="settings">${icon('Settings',17)}${tr('接口设置','API settings')}</button>
+   <button type="button" id="logout" data-act="logout">${icon('LogOut',17)}${tr('退出登录','Sign out')}</button>
+ </div>
  <div class="surface"><header><div class="flex">${ib('toggle','PanelLeft',tr('展开或收起导航','Toggle navigation'))}<i class="divider"></i><button class="crumb" data-act="goto" data-page="home">${tr('工作台','Workspace')}</button>${icon('ChevronRight',14)}<b>${s.history?tr('研究历史','Research history'):s.reportPage?tr('研究报告','Research report'):pages[s.page][0]}</b></div>
  <div class="flex header-end"><button type="button" class="language-switch" data-act="language" aria-label="${tr('切换至英语','Switch to Chinese')}" lang="${tr('en','zh-CN')}">${tr('English','中文')}</button><button class="planner-chip" data-act="settings" title="${tr('分析方式','Analysis mode')}">${icon('Sparkles',14)}${agentNames[s.planner]}</button><button class="mode ${s.mode}" data-act="settings">${icon(s.mode==='demo'?'FlaskConical':'Database',14)}${modeNames[s.mode]}${icon('ChevronDown',13)}</button><i class="divider"></i><button class="help" data-act="help">${icon('BookOpen',17)}${tr('使用指南','Guide')}</button></div></header>
  <main>${body}</main></div></div>`

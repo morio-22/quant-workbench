@@ -2,7 +2,7 @@ name: Windows desktop checks
 
 on:
   push:
-    branches: [main, desktop-windows, access-and-archives]
+    branches: [main, desktop-windows, access-and-archives, fix-avatar-menu]
   workflow_dispatch:
 
 permissions:
