@@ -8,7 +8,41 @@ Start with synthetic data and local analysis. No account, API key or paid servic
 
 *All screenshots use synthetic daily bars. The ticker identifies a demo series. The prices and returns do not describe the actual stock.*
 
-## Run locally
+## Windows desktop
+
+The Windows x64 installer includes its own runtime. Open QuantLab from the Start menu, choose **English** in the top bar if needed, then select **Use demo data**. No background web server or separate Node.js installation is needed.
+
+This is an unsigned community build. Windows may display an unknown-publisher warning. Verify the SHA-256 digest against the copy supplied with the installer before deciding whether to run it.
+
+The desktop app keeps its own profile, separate from the browser edition.
+
+| Item | Location and behavior |
+| --- | --- |
+| Studies and versions | Local JSON files under `%APPDATA%\QuantLab\workspace`. They may contain prompts and daily bars. |
+| API credentials | Windows encrypts `connections.enc` for the current user through Electron safeStorage. Other programs running as the same user can still pose a risk. |
+| Optional price archive | Put a compatible `market.sqlite` in that workspace and restart. The installer contains no historical archive. |
+
+Use **API settings** inside the app to configure a provider. Desktop mode ignores web credentials and keeps the renderer separate from Node.js. The interface communicates with the research engine through an internal protocol without a listening TCP port. Research records and exports are not encrypted by the app. Uninstalling preserves your profile.
+
+### Build from source on Windows
+
+Install Node.js 24 and run these commands in the repository root in PowerShell.
+
+```powershell
+npm.cmd ci
+npm.cmd run desktop
+```
+
+After closing the app, run the desktop checks and build the installer.
+
+```powershell
+npm.cmd run test:desktop
+npm.cmd run dist:win
+```
+
+The installer is written to `dist/`. The build downloads Electron and Windows packaging tools. The desktop smoke test uses a disposable profile and a fake credential. Never package a personal workspace or share a copy of your profile.
+
+## Run in a browser
 
 Use Node.js 22.13 or newer. The application has no third-party runtime dependencies.
 
@@ -59,7 +93,7 @@ For an experiment, change just the commission in the editor and rerun the same d
 
 Open [API settings](http://127.0.0.1:4317/?lang=en#settings) and enter the model base URL, model ID and key, or a Tushare token. Either integration works independently. **Test connection** sends a probe and may consume provider quota. Saving applies the configuration immediately. A data source change clears the current draft.
 
-The local server stores credentials in plaintext in `.local/connections.env` by default. Use this application in a trusted single-user environment. Keep that file, the study directory and any exported snapshots private. Saved keys are never returned to the form. To configure startup values instead, copy [.env.example](.env.example) to `.env` and restart. Settings saved in the interface take precedence over startup values.
+In the browser edition, the local server stores credentials in plaintext in `.local/connections.env` by default. Use this application in a trusted single-user environment. Keep that file, the study directory and any exported snapshots private. Saved keys are never returned to the form. To configure web startup values instead, copy [.env.example](.env.example) to `.env` and restart. Settings saved in the interface take precedence over startup values.
 
 The optional `ARCHIVE_DB` setting points to a compatible SQLite archive. The importer in `scripts/import_archive.py` expects a specific historical file layout and calendar. It does not download prices. See `test/archive.test.mjs` for the schema used in test fixtures.
 
@@ -92,7 +126,7 @@ Python 3.10 or newer is only needed for the optional archive importer and its te
 Browser checks use Chrome and Playwright with temporary study directories.
 
 ```sh
-npm install --no-save --package-lock=false playwright@1.62.1
+npm ci
 npm run test:browser
 npm run test:settings
 npm run test:language

@@ -77,25 +77,35 @@ try{
   assert.equal(run.planner,'local')
   assert.equal(run.status,'done')
   assert.ok(run.metrics.tradeCount>0)
-  await page.locator('[data-act="tab"][data-i="3"]').click()
+  await page.getByRole('button',{name:'Trades',exact:true}).click()
   const trades=page.locator('.trades tbody [data-act="trade"]')
   await trades.first().waitFor()
   assert.equal(await trades.count(),run.metrics.tradeCount)
   async function exported(action){
-    const [download]=await Promise.all([
-      page.waitForEvent('download'),
-      page.locator('[data-act="'+action+'"]').click()
-    ])
-    assert.equal(download.suggestedFilename(),'QuantLab-'+run.id+'.'+action)
     const file=join(profile,'export.'+action)
-    await download.saveAs(file)
+    // Use the native Electron event and a disposable destination instead of the OS save dialog.
+    await desktop.evaluate(({session},file)=>{
+      globalThis.pendingExport=new Promise(resolve=>{
+        const timeout=setTimeout(()=>resolve({status:'timeout'}),12000)
+        session.defaultSession.once('will-download',(event,item)=>{
+          clearTimeout(timeout)
+          const name=item.getFilename()
+          if(event.defaultPrevented){resolve({status:'blocked',name,source:item.getURL().split('/').slice(0,3).join('/')});return}
+          item.setSavePath(file)
+          item.once('done',(_event,status)=>resolve({status,name}))
+        })
+      })
+    },file)
+    await page.locator('[data-act="'+action+'"]').click()
+    const saved=await desktop.evaluate(()=>globalThis.pendingExport)
+    assert.deepEqual(saved,{status:'completed',name:'QuantLab-'+run.id+'.'+action})
     return readFile(file,'utf8')
   }
   assert.equal((await exported('csv')).trim().split(/\r?\n/).length,run.metrics.tradeCount+1)
-  await page.locator('[data-act="tab"][data-i="4"]').click()
+  await page.getByRole('button',{name:'Data & logs',exact:true}).click()
   assert.equal(JSON.parse(await exported('json')).id,run.id)
   console.log('PASS: Trade CSV and backtest snapshot downloads')
-  await page.locator('[data-act="tab"][data-i="2"]').click()
+  await page.getByRole('button',{name:'NAV & drawdown',exact:true}).click()
   await page.locator('#nav canvas').waitFor()
   await page.locator('#drawdown canvas').waitFor()
   if(process.env.SCREENSHOT_DIR){
