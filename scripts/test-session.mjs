@@ -7,7 +7,7 @@ export async function registerTestSession(page,root){
   assert.equal(hostname,'127.0.0.1')
   await page.goto(origin+'/?check=login',{waitUntil:'commit'})
   await page.locator('#access-toggle').waitFor()
-  const email='browser-'+randomUUID()+'@example.test'
+  const email='lab@example.test'
   const response=await page.request.post(origin+'/api/account/register',{
     data:{email,password:randomUUID()},maxRedirects:0
   })

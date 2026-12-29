@@ -1,5 +1,6 @@
 import {english,tr,translate,securityName,onLanguageChange} from './i18n.js'
 import {icon} from './icons.js'
+import {chartColors} from './charts.js'
 export {icon}
 export const E=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 export const $=s=>document.querySelector(s)
@@ -23,14 +24,14 @@ export function picker(runs,id,key,cls='',withDate=false){
  return `<label class="picker ${cls}"><span>${label?E(runName(label)):tr('选择回测','Select backtest')}</span>${icon('ChevronDown',15)}<select aria-label="${key==='left'?tr('选择左侧回测','Select left backtest'):key==='right'?tr('选择右侧回测','Select right backtest'):tr('选择回测','Select backtest')}" data-select="${key}">${runs.map(r=>`<option value="${r.id}" ${r.id===id?'selected':''}>${E(runName(r))}${withDate?' · '+r.start+' ~ '+r.end:''} · ${fmtTime(r.createdAt,true)} · ${r.id.slice(4,8)}</option>`).join('')}</select></label>`
 }
 export function legend(lines){
- return `<div class="legend">${lines.map(l=>`<span><i style="border-color:${l.color}" class="${l.dashed?'dashed':''}"></i>${E(l.label)}</span>`).join('')}</div>`
+ return `<div class="legend">${lines.map(l=>`<span title="${E(l.label)}"><i style="border-color:${l.color}" class="${l.dashed?'dashed':''}"></i>${E(l.label)}</span>`).join('')}</div>`
 }
 export function ranges(active=0){
  return `<div class="ranges">${[[21,tr('1月','1M')],[63,tr('3月','3M')],[126,tr('6月','6M')],[252,tr('1年','1Y')],[0,tr('全部','All')]].map(([n,label])=>`<button class="${n===active?'on':''}" data-act="range" data-n="${n}" title="${n?tr('最后 '+n+' 个交易日','Last '+n+' trading days'):tr('显示完整区间','Show full range')}">${label}</button>`).join('')}</div>`
 }
 export function mini(points){
  if(!points?.length)return '—'
- const lo=Math.min(...points),hi=Math.max(...points),color=points.at(-1)>=1?'#0aa37d':'#e56a72'
+ const lo=Math.min(...points),hi=Math.max(...points),color=points.at(-1)>1?chartColors.up:points.at(-1)<1?chartColors.down:chartColors.flat
  const d=points.map((v,i)=>`${i?'L':'M'}${(i*93/Math.max(1,points.length-1)).toFixed(1)} ${(25-(v-lo)/(hi-lo||1)*22).toFixed(1)}`).join(' ')
  return `<svg class="spark" viewBox="0 0 94 29" preserveAspectRatio="none" aria-hidden="true"><path d="${d} L93 29 L0 29Z" fill="${color}" opacity=".07"/><path d="${d}" stroke="${color}" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>`
 }
@@ -61,5 +62,5 @@ onLanguageChange(()=>{
 })
 export function kpis(r,compact=false){
  const m=r.metrics||r.result.metrics,b=r.benchmarkMetrics||r.result.benchmarkMetrics
- return `<div class="kpis ${compact?'compact':''}">${metrics.map(([k,label,hint],i)=>`<div><div class="klabel" title="${hint}">${label}${compact?'':icon('Info',13)}</div><strong class="${i<2?tone(m[k]):''}">${i===2?m[k]:pct(m[k],!i)}</strong>${compact?'':`<small>${tr('买入持有','Buy and hold')} &nbsp;${i===2?b[k]:pct(b[k],!i)}</small>`}</div>`).join('')}</div>`
+ return `<div class="kpis ${compact?'compact':''}">${metrics.map(([k,label,hint],i)=>`<div><div class="klabel" title="${hint}">${label}${compact?'':icon('Info',13)}</div><strong class="${i===0?tone(m[k]):i===1?'drawdown-value':''}">${i===2?m[k]:pct(m[k],!i)}</strong>${compact?'':`<small>${tr('买入持有','Buy and hold')} &nbsp;${i===2?b[k]:pct(b[k],!i)}</small>`}</div>`).join('')}</div>`
 }

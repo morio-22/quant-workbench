@@ -2,7 +2,7 @@ name: Windows desktop checks
 
 on:
   push:
-    branches: [main, desktop-windows, access-and-archives, fix-avatar-menu]
+    branches: [main, desktop-windows, access-and-archives, fix-avatar-menu, indigo-workspace]
   workflow_dispatch:
 
 permissions:
@@ -25,6 +25,10 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm test
       - run: python -B -m unittest discover -s test_archive -v
+      - run: npm run test:access
+      - run: npm run test:browser
+      - run: npm run test:settings
+      - run: npm run test:language
       - run: npm run test:desktop
       - run: npm run dist:win
       - name: Install and launch with a clean profile

@@ -1,9 +1,9 @@
 .language-switch{color:var(--text);border:1px solid #dce3e7;border-radius:7px;font-size:12px;line-height:1.5;padding:4px 10px;flex:none;background:white}
-.language-switch:hover{background:var(--soft);border-color:#acd9cb}
+.language-switch:hover{background:var(--soft);border-color:#b6baf8}
 .performance:has(.archive-welcome,.archive-problem){padding-bottom:0}
-.archive-welcome{display:flex;flex-direction:column;flex:1;padding:0 clamp(24px,3vw,48px)}
+.archive-welcome{background:radial-gradient(ellipse at 97% 0%,#e8ebff,transparent 52%);display:flex;flex-direction:column;flex:1;padding:0 clamp(24px,3vw,48px)}
 .archive-welcome-body,.archive-problem{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;flex:1;gap:12px;padding:40px 0}
-.archive-welcome-mark{display:grid;place-items:center;width:54px;height:54px;border-radius:16px;color:var(--green);background:var(--soft);margin-bottom:7px}
+.archive-welcome-mark{display:grid;place-items:center;width:54px;height:54px;border-radius:16px;color:var(--accent);background:var(--soft);margin-bottom:7px}
 .performance .archive-welcome h2{font-size:clamp(20px,1.8vw,26px);letter-spacing:-.025em;white-space:normal}
 .archive-welcome-body p,.archive-problem p{max-width:34em;color:#536575;line-height:1.8}
 .source-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
@@ -87,5 +87,4 @@ html[lang="en"] .heading h1{letter-spacing:-.035em}
  html[lang="en"] .coverage-grid{grid-template-columns:1fr 1fr}
 }
 
-.aside-foot{padding-top:16px}
 @media(max-width:550px){.source-actions .btn{flex:1 1 auto}}

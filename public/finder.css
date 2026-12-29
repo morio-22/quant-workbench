@@ -1,0 +1,35 @@
+.find-trigger{flex:none;justify-content:flex-start;height:38px;padding:0 11px;color:#d8defa;background:#ffffff0c;border:1px solid #ffffff21;border-radius:9px;font-size:13px;gap:9px}
+.find-trigger:hover{color:white;background:#ffffff19;border-color:#ffffff42}
+.find-trigger kbd,.find-hint kbd{font:500 11px/1.7 "Segoe UI",sans-serif;padding-inline:5px;border-radius:5px;border:1px solid #ffffff30}
+.find-trigger kbd{margin-left:auto;color:#c0c9e8}
+.finder{width:min(575px,94vw);box-shadow:0 24px 96px #0c123453;margin:min(16vh,140px) auto 0;max-height:80dvh}
+.finder::backdrop{background:#10163270;backdrop-filter:blur(4px)}
+.find-field,.find-caption,.find-hint,.finder [role=option]{display:flex;align-items:center;gap:12px}
+.find-field{padding:14px 17px 14px 22px;border-bottom:1px solid var(--line);color:var(--accent)}
+.find-field input{flex:1;font-size:16px;box-shadow:none;padding:4px 0;border:none}
+.find-caption,.find-hint{font-size:12px;color:var(--dim);padding:14px 22px 6px;justify-content:space-between}
+#find-list{max-height:49dvh;overflow:auto;padding:4px 9px 10px;overscroll-behavior:contain}
+#find-list p{color:var(--dim);padding:32px 18px;text-align:center}
+.finder [role=option]{padding:11px 13px;border-radius:10px;cursor:pointer;color:var(--dim)}
+.finder [role=option]:hover{background:var(--faint)}
+.finder [aria-selected=true]{background:var(--soft);color:var(--accent)}
+.find-info{min-width:0;flex:1}
+.find-info b,.find-info small{display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.find-info b{color:var(--ink);font-weight:600}
+.find-info small,.finder time{color:var(--dim);font-size:12px}
+.find-hint{padding:11px 14px 11px 22px;background:var(--faint);border-top:1px solid var(--line);gap:6px;justify-content:flex-start}
+.find-hint kbd{border-color:var(--line);background:white}
+.find-hint kbd:not(:first-child){margin-left:10px}
+@media(min-width:881px){
+ .fold .find-trigger{justify-content:center}
+ .fold .find-trigger :is(span,kbd){display:none}
+}
+@media(min-width:881px) and (max-width:1200px),(max-width:880px){
+ .find-trigger kbd{display:none}
+}
+@media(max-width:520px){
+ .finder{margin-top:6dvh}
+ .finder time,.find-hint{display:none}
+ .find-field input{font-size:14px}
+ .find-field,.find-caption{padding-inline:15px}
+}

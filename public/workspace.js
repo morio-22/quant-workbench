@@ -1,3 +1,4 @@
+import {chartColors} from './charts.js'
 import {tr,english,translate,onLanguageChange} from './i18n.js'
 import {modeNames,agentNames,caveat,recentReports,noRuns,evidence} from './research.js'
 import {E,icon,loading,btn,ib,link,stock,titleOf,badge,mini,ver,fmtTime,tone,pct,runName,kpis,logs,empty,flag,picker,ranges,legend,samples,composer} from './ui.js'
@@ -14,6 +15,7 @@ export function shell(s,body){
  <button class="mask" aria-label="${tr('关闭导航','Close navigation')}" data-act="toggle"></button>
  <aside>
  <button class="brand" data-act="goto" data-page="home"><img src="/mark.svg" alt="" width="33"><span>QuantLab</span></button>
+ <button type="button" class="find-trigger" data-act="find" aria-keyshortcuts="Control+k Meta+k" aria-label="${tr('快速查找','Quick find')}" title="${tr('快速查找','Quick find')} · Ctrl K">${icon('Search',16)}<span>${tr('快速查找','Quick find')}</span><kbd>Ctrl K</kbd></button>
  <nav><small>${tr('工作空间','Workspace')}</small>${Object.entries(pages).map(([id,[name,ico]])=>`<button data-act="goto" data-page="${id}" class="${id===s.page?'active':''}" title="${name}">${icon(ico,19)}<span>${name}</span></button>`).join('')}</nav>
  <div class="recent"><small>${tr('最近研究','Recent studies')}</small>${recent.length?recent.map((v,i)=>`<button class="shortcut" data-act="${v.kind==='analysis'||v.planner&&!v.strategy?'report':'open-ver'}" data-id="${v.id}" title="${E(titleOf(v))}"><span class="tiny t${i%4}">${icon(profileIcons[i%4],15)}</span><span>${E(titleOf(v))}</span></button>`).join(''):`<p class="dim">${tr('暂无研究','No studies yet')}</p>`}</div>
  <div class="aside-foot">
@@ -44,7 +46,7 @@ export function home(s){
  const grouped=new Set()
  const recent=all.filter(r=>{const id=r.studyId||r.id;if(grouped.has(id))return false;grouped.add(id);return true}).slice(0,5)
  const r=list.find(v=>v.id===s.feature)||list[0]
- const curves=[{color:'#039b72',label:tr('策略收益','Strategy return')},{color:'#94a3b8',label:tr('买入持有','Buy and hold'),dashed:true}]
+ const curves=[{color:chartColors.primary,label:tr('策略收益','Strategy return')},{color:chartColors.benchmark,label:tr('买入持有','Buy and hold'),dashed:true}]
  if(s.history)return `<div class="heading"><h1>${tr('研究历史','Research history')}</h1>${newBtn()}</div>${recentReports(s,true)}<section class="card"><div class="bar"><div class="flex"><h2>${tr('回测记录','Backtests')}</h2><span class="count">${all.length}</span></div><div class="flex"><div class="search">${icon('Search',16)}<input id="filter" placeholder="${tr('搜索策略、标的或代码','Strategy, name or code')}" aria-label="${tr('搜索记录','Search history')}"></div><select id="status" aria-label="${tr('运行状态','Run status')}"><option value="">${tr('全部状态','All statuses')}</option><option value="done">${tr('已完成','Complete')}</option><option value="failed">${tr('失败','Failed')}</option></select></div></div><div id="hist-table">${table(all,true)}</div></section>`
  return `<div class="heading"><h1>${tr('研究总览','Research overview')}</h1>${newBtn()}</div>
  ${s.busy?`<div class="flag success" id="running" role="status">${icon('LoaderCircle',17,'spin')}<span>${E(translate(s.messages.at(-1)?.logs?.at(-1)?.message||tr('研究正在运行…','Research in progress…')))}</span><div class="spacer"></div>${link('goto',tr('查看运行阶段','View progress'),'data-page="lab"')}</div>`:''}

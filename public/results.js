@@ -1,7 +1,7 @@
 import {E,icon,btn,ib,link,stock,titleOf,ver,fmtTime,tone,pct,num,kpis,logs,empty,flag,picker,ranges,legend,metrics,badge} from './ui.js'
 import {tr,translate,onLanguageChange} from './i18n.js'
 
-const green='#039b72',slate='#94a3b8',red='#e4636e',blue='#5976dd'
+import {chartColors} from './charts.js'
 const tabLabels=()=>tr(['概览','K 线与买卖点','净值与回撤','交易记录','数据与日志'],['Overview','Candles & trades','NAV & drawdown','Trades','Data & logs'])
 export let tabs=tabLabels()
 onLanguageChange(()=>{tabs=tabLabels()})
@@ -13,7 +13,7 @@ const sourceLabel=mode=>mode==='demo'?tr('合成行情','Synthetic data'):
  tr('在线行情 · 不复权','Online data · Unadjusted')
 
 export function overlays(r){
- const colors=['#df9a28','#6a76d5','#369dc3','#ab65ad']
+ const colors=chartColors.averages
  const periods=r.result.maPeriods
  if(!periods)return undefined
  return periods.slice(0,4).map((period,i)=>({period,color:colors[i],label:'MA'+period}))
@@ -21,8 +21,8 @@ export function overlays(r){
 export const both=(r,type='returnPct')=>{
  const dd=type==='drawdown',nav=type==='nav'
  const label=dd?tr('策略回撤','Strategy drawdown'):nav?tr('策略净值','Strategy NAV'):tr('策略收益','Strategy return')
- return [{label,color:dd?red:green,fill:true,points:r.result.series.map(x=>({date:x.date,value:dd?x.drawdown:nav?x.nav:(x.nav-1)*100}))},
- {label:tr('买入持有','Buy and hold'),color:slate,dashed:true,points:r.result.series.map(x=>({date:x.date,value:dd?x.benchmarkDrawdown:nav?x.benchmark:(x.benchmark-1)*100}))}]
+ return [{label,color:dd?chartColors.drawdown:chartColors.primary,fill:true,points:r.result.series.map(x=>({date:x.date,value:dd?x.drawdown:nav?x.nav:(x.nav-1)*100}))},
+ {label:tr('买入持有','Buy and hold'),color:chartColors.benchmark,dashed:true,points:r.result.series.map(x=>({date:x.date,value:dd?x.benchmarkDrawdown:nav?x.benchmark:(x.benchmark-1)*100}))}]
 }
 export const chartblock=(id,title,lines,size='')=>`<section class="card chartcard"><div class="bar"><div class="flex titlepair"><h2>${title}</h2>${legend(lines)}</div>${ranges()}</div><div id="${id}" class="plot ${size}"></div></section>`
 const hint=()=>`<div class="hint">${icon('MousePointerClick',14)}${tr('悬浮读数 · 滚轮缩放 · 拖动平移 · 双击复位','Hover to inspect · Scroll to zoom · Drag to pan · Double-click to reset')}</div>`
@@ -69,10 +69,10 @@ function candles(r,date){
  const note=tr(`高点回落按当日收盘价与近 ${a.lookback} 个有效交易日的最高收盘价计算，按正数显示。策略净值回撤见「净值与回撤」。`,
    `The price decline is the positive percentage below the highest close in the last ${a.lookback} valid sessions. For portfolio losses from peak NAV, open “NAV & drawdown”.`)
  return `<section class="card chartcard">
- <div class="bar"><div class="flex titlepair"><h2>${E(stock(r.symbol))} · ${tr('日线','Daily')}</h2>${legend(overlays(r)??[{color:'#df9a28',label:'MA'+a.ma}])}${r.result.maPeriods?.length>4?'<small>'+tr('仅显示前 4 条均线','First 4 MAs shown')+'</small>':''}<div class="key"><b class="up">B ${side(true)}</b><b class="down">S ${side(false)}</b></div></div>${ranges(date?-1:126)}</div>
- <div class="quote"><b>${date?tr('成交定位 · ','Trade on '):''}${E(x.date)}</b>${quotes.map(([zh,en,v])=>`<span>${tr(zh,en)} ${num(v)}</span>`).join('')}<span>${tr(`距近 ${a.lookback} 日高点回落`,`Below ${a.lookback}-day high`)} <b>${pct(x.priceDrawdown)}</b></span></div>
+ <div class="bar"><div class="flex titlepair"><h2>${E(stock(r.symbol))} · ${tr('日线','Daily')}</h2>${legend(overlays(r)??[{color:chartColors.averages[0],label:'MA'+a.ma}])}${r.result.maPeriods?.length>4?'<small>'+tr('仅显示前 4 条均线','First 4 MAs shown')+'</small>':''}<div class="key"><b class="up">B ${side(true)}</b><b class="down">S ${side(false)}</b></div></div>${ranges(date?-1:126)}</div>
+ <div class="quote"><b>${date?tr('成交定位 · ','Trade on '):''}${E(x.date)}</b>${quotes.map(([zh,en,v])=>`<span>${tr(zh,en)} ${num(v)}</span>`).join('')}<span>${tr(`距近 ${a.lookback} 日高点回落`,`Below ${a.lookback}-day high`)} <b class="price-drawdown-value">${pct(x.priceDrawdown)}</b></span></div>
  <div class="plot candles" id="candles"></div>
- <div class="chartfoot">${hint()}<span>${E(translate(r.adjustment||'—'))} · ${tr('红涨绿跌','Red up, green down')}</span></div></section>
+ <div class="chartfoot">${hint()}<span>${E(translate(r.adjustment||'—'))} · ${tr('红涨蓝跌','Red up, blue down')}</span></div></section>
  ${flag(note)}`
 }
 function drawdown(r){
@@ -86,7 +86,7 @@ function trades(r){
  const headers=tr(['信号日期','成交日期','方向','成交价','股数','成交额（元）','佣金','印花税','滑点成本','定位'],['Signal date','Fill date','Side','Fill price','Shares','Value (CNY)','Commission','Stamp duty','Slippage','Chart'])
  return `<section class="card"><div class="bar"><div class="flex"><h2>${tr('成交明细','Trade history')}</h2><span class="count">${list.length}${tr(' 笔','')}</span></div>${btn('csv',tr('导出 CSV','Export CSV'),'Download')}</div>
  ${list.length?`<div class="tablewrap"><table class="trades"><thead><tr>${headers.map(h=>`<th>${h}</th>`).join('')}</tr></thead>
- <tbody>${list.map(t=>`<tr role="button" tabindex="0" data-act="trade" data-date="${E(t.date)}"><td>${E(t.signalDate)}</td><td>${E(t.date)}</td><td><b class="${t.side==='buy'?'up':'down'}">${side(t.side==='buy')}</b></td><td>${num(t.price,5)}</td><td>${num(t.quantity,0)}</td><td>${num(t.amount)}</td><td>${num(t.commission)}</td><td>${num(t.stamp)}</td><td>${num(t.slippage)}</td><td class="positive">${icon('ChartCandlestick',17)}</td></tr>`).join('')}</tbody></table></div>`:empty(tr('区间内没有成交','No trades in this period'),tr('可在数据与日志中核对是否有停牌、封板或资金不足等情况。','Check Data & logs for suspensions, price limits or insufficient capital.'))}
+ <tbody>${list.map(t=>`<tr role="button" tabindex="0" data-act="trade" data-date="${E(t.date)}"><td>${E(t.signalDate)}</td><td>${E(t.date)}</td><td><b class="${t.side==='buy'?'up':'down'}">${side(t.side==='buy')}</b></td><td>${num(t.price,5)}</td><td>${num(t.quantity,0)}</td><td>${num(t.amount)}</td><td>${num(t.commission)}</td><td>${num(t.stamp)}</td><td>${num(t.slippage)}</td><td class="primary-text">${icon('ChartCandlestick',17)}</td></tr>`).join('')}</tbody></table></div>`:empty(tr('区间内没有成交','No trades in this period'),tr('可在数据与日志中核对是否有停牌、封板或资金不足等情况。','Check Data & logs for suspensions, price limits or insufficient capital.'))}
  </section>${flag(tr('点击一笔交易即可定位 K 线。滑点已计入成交价，佣金与印花税另计。成交价格在此保留 5 位小数，精确值见运行快照。','Select a trade to locate its candle. Fill prices include slippage. Commission and stamp duty are separate. The table shows five decimals. The run snapshot keeps full precision.'))}`
 }
 
@@ -116,7 +116,7 @@ export function detail(s,r){
  <div class="stack">${ok?[overview,candles,drawdown,trades,audit][i](r,s.focus):audit(r)}</div>`
 }
 export function compareLines(a,b,key){
- return [a,b].map((r,i)=>({label:(i?'B · ':'A · ')+titleOf(r)+' v'+r.version,color:i?blue:green,points:r.result.series.map(x=>({date:x.date,value:x[key]}))}))
+ return [a,b].map((r,i)=>({label:(i?'B · ':'A · ')+titleOf(r)+' v'+r.version,color:i?chartColors.compare:chartColors.primary,dashed:i===1,points:r.result.series.map(x=>({date:x.date,value:x[key]}))}))
 }
 export function comparison(s,a,b){
  if(!a||!b)return empty(tr('需要两次已完成的回测','Two completed backtests required'),tr('可以在同一研究中调整参数，运行新版本后再来对比。','Adjust the parameters in a study, run another version and return to compare the results.'),btn(a?'edit':'new',a?tr('编辑策略','Edit strategy'):tr('新建研究','New research'),'FlaskConical','primary'))
@@ -134,7 +134,7 @@ export function comparison(s,a,b){
  <div class="twocol selectors">${[a,b].map((r,i)=>`<section class="card"><b class="alpha ${i?'blue':''}">${i?'B':'A'}</b><div>${picker(options,r.id,i?'right':'left','',true)}<p>${E(span(r.result.series[0].date,r.result.series.at(-1).date))} · ${barCount(r.result.series.length)}</p></div>${ib('detail','ArrowUpRight',tr('查看详情','View details'),'data-id="'+r.id+'"')}</section>`).join('')}</div>
  ${diff?flag(tr('回测区间或交易日不一致。曲线按日期并集对齐，缺口留空。指标按各自完整区间计算，请勿直接归因为参数差异。','The periods or trading dates differ. Charts share a timeline with gaps for missing dates. Each run uses its full period, so differences may reflect the dates as well as the parameters.'),'warn'):''}
  ${a.symbol!==b.symbol?flag(tr('两次运行的研究标的不同，请同时考虑标的差异。','These runs use different securities, which may affect the comparison.'),'warn'):''}
- <section class="card"><div class="tablewrap"><table class="comparison"><thead><tr><th>${tr('回测版本','Run')}</th>${metrics.map(([,label])=>'<th>'+label+'</th>').join('')}</tr></thead><tbody>${[a,b].map((r,i)=>`<tr><td><b class="${i?'blue-text':'positive'}">${i?'B':'A'}</b>　${E(titleOf(r))} ${ver(r.version)}</td>${metrics.map(([k],j)=>`<td class="number ${j===0?tone(m[i][k]):''}">${j===2?m[i][k]:pct(m[i][k],j===0)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+ <section class="card"><div class="tablewrap"><table class="comparison"><thead><tr><th>${tr('回测版本','Run')}</th>${metrics.map(([,label])=>'<th>'+label+'</th>').join('')}</tr></thead><tbody>${[a,b].map((r,i)=>`<tr><td><b class="${i?'blue-text':'primary-text'}">${i?'B':'A'}</b>　${E(titleOf(r))} ${ver(r.version)}</td>${metrics.map(([k],j)=>`<td class="number ${j===0?tone(m[i][k]):j===1?'drawdown-value':''}">${j===2?m[i][k]:pct(m[i][k],j===0)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
  <div class="changes"><b>${tr('参数与规则差异','Parameter and rule changes')}</b>${different.length?different.map(k=>`<span>${E(labels[k]||k)}　${E(f[k])} → ${E(g[k])}</span>`).join(''):'<span>'+tr('规则及参数一致','Rules and parameters match')+'</span>'}</div></section>
  ${chartblock('nav',tr('净值对比','NAV comparison'),compareLines(a,b,'nav'),'short')}${chartblock('drawdown',tr('回撤对比','Drawdown comparison'),compareLines(a,b,'drawdown'),'short')}
  ${flag(tr('调参后在同一区间复测仍属样本内研究。图表缩放不改变表格的指标区间。','Retesting the same period after tuning gives in-sample results. Zooming leaves the table metrics unchanged.'))}</div>`

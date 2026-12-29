@@ -37,7 +37,7 @@ async function start(){
   Menu.setApplicationMenu(null)
   const win=new BrowserWindow({
     title:'QuantLab',width:1400,height:940,minWidth:760,minHeight:570,
-    backgroundColor:'#f5f7fa',show:false,
+    backgroundColor:'#f5f6fc',show:false,
     icon:fileURLToPath(new URL('./quantlab.ico',import.meta.url)),
     webPreferences:{
       sandbox:true,contextIsolation:true,nodeIntegration:false,webviewTag:false,

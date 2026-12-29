@@ -1,5 +1,6 @@
 import {E,icon,btn,ib,link,num,pct,tone,ranges,logs,fmtTime,loading,empty} from './ui.js'
 import {tr,translate,securityName,onLanguageChange} from './i18n.js'
+import {chartColors} from './charts.js'
 export {securityName}
 export const modeNames={},agentNames={}
 export let caveat
@@ -28,7 +29,7 @@ export function chartSpec(data,tab='price'){
  if(tab==='k')return {type:'candles',bars:data.bars,overlays:[]}
  const dd=tab==='dd'
  const info=priceInfo(data.bars)
- return {type:dd?'drawdown':'nav',compact:true,format:dd?'percent':'price',lines:[{label:dd?tr('价格回撤','Price drawdown'):tr('收盘价','Close'),color:dd?'#d96461':'#009970',fill:true,points:dd?info.dips:info.prices}]}
+ return {type:dd?'drawdown':'nav',compact:true,format:dd?'percent':'price',lines:[{label:dd?tr('价格回撤','Price drawdown'):tr('收盘价','Close'),color:dd?chartColors.priceDrawdown:chartColors.primary,fill:true,points:dd?info.dips:info.prices}]}
 }
 function plotChoices(chosen){
  return `<div class="switches">${[['price',tr('收盘价','Close')],['dd',tr('价格回撤','Price drawdown')],['k',tr('K 线','Candles')]].map(([key,n])=>`<button data-act="plot" data-key="${key}" class="${chosen===key?'active':''}">${n}</button>`).join('')}</div>`
@@ -37,7 +38,7 @@ export function quickPreview(s,d){
  const {latest,valid,worst,change}=priceInfo(d.bars)
  const title=s.mode==='archive'?tr('存档行情','Archive'):tr('模拟行情','Demo quotes')
  return `<div class="bar"><div class="flex titlepair"><h2>${title}</h2><i class="divider"></i><button class="choose-small" data-act="stock">${E(label(d.symbol))} ${icon('ChevronDown',14)}</button></div>${s.mode==='archive'?ib('market','ArrowUpRight',tr('查看历史行情','Browse historical prices'),'data-id="'+d.symbol+'"'):''}</div>
- <div class="kpis compact">${[[tr('期末收盘价','Last close'),num(latest?.close)],[tr('区间涨跌','Change'),pct(change,true),tone(change)],[tr('价格最大回撤','Max. drawdown'),pct(worst),'negative'],[tr('有效日线','Valid bars'),num(valid,0)+tr(' 天',' days')]].map(([k,v,cls])=>`<div><div class="klabel">${k}</div><strong class="${cls||''}">${v}</strong></div>`).join('')}</div>
+ <div class="kpis compact">${[[tr('期末收盘价','Last close'),num(latest?.close)],[tr('区间涨跌','Change'),pct(change,true),tone(change)],[tr('价格最大回撤','Max. drawdown'),pct(worst),'price-drawdown-value'],[tr('有效日线','Valid bars'),num(valid,0)+tr(' 天',' days')]].map(([k,v,cls])=>`<div><div class="klabel">${k}</div><strong class="${cls||''}">${v}</strong></div>`).join('')}</div>
  <div class="plottools">${plotChoices('price')}${ranges()}</div><div class="homeplot plot" id="performance"></div>
  <div class="source-foot"><span>${E(d.bars[0]?.date)} ${tr("至","to")} ${E(d.bars.at(-1)?.date)}</span><span>${value(d.adjustment)}</span></div>`
 }
@@ -69,7 +70,7 @@ export function marketDetail(s,d){
  const {latest,worst,change}=priceInfo(d.bars)
  return `<section class="card chartcard"><div class="bar"><h2>${E(securityName(v.code))}<small>${E(v.code.slice(0,6))} · ${v.exchange} · ${tr("日线","Daily")}</small></h2>${v.kind==='index'?'<span class="ver">'+tr('指数仅供分析','Analysis only')+'</span>'+btn('investigate',tr('分析指数','Analyze index'),'Sparkles','primary'):btn('investigate',tr('交给 Agent 分析','Run analysis'),'Sparkles','primary')}</div>
  <div class="market-range"><input type="date" aria-label="${tr('存档开始日','Archive start date')}" id="mstart" value="${d.start}" min="${a.start}" max="${a.end}"><small>${tr("至","to")}</small><input type="date" aria-label="${tr('存档结束日','Archive end date')}" id="mend" value="${d.end}" min="${a.start}" max="${a.end}">${btn('interval',tr('应用区间','Apply dates'),'','textbtn')}</div>
- <div class="quote"><b>${latest.date}</b><span>${tr("收盘","Close")} ${num(latest.close)}</span><span>${tr("区间涨跌","Change")} <b class="${tone(change)}">${pct(change,true)}</b></span><span>${tr("价格最大回撤","Max. price drawdown")} ${pct(worst)}</span></div>
+ <div class="quote"><b>${latest.date}</b><span>${tr("收盘","Close")} ${num(latest.close)}</span><span>${tr("区间涨跌","Change")} <b class="${tone(change)}">${pct(change,true)}</b></span><span>${tr("价格最大回撤","Max. price drawdown")} <b class="price-drawdown-value">${pct(worst)}</b></span></div>
  <div class="plottools">${plotChoices('k')}${ranges(126)}</div>
  <div class="plot" id="marketplot"></div>
  <div class="chartfoot"><span>${tr('量额为存档原始值，单位未核实','Raw volume and turnover units are unverified')}</span><span>${tr('滚轮缩放 · 拖动平移 · 双击复位','Scroll to zoom · Drag to pan · Double-click to reset')}</span></div></section>

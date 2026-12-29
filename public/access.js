@@ -3,15 +3,32 @@ import {icon} from './ui.js'
 
 // The illustration is decorative. No market data is read to draw the sign-in page.
 function illustration(){
-  const bars=[88,78,92,72,102,115,98,136,120,141,156,134,113,123,104,110,130,159,145,179,165,183,207,192,218]
-  const candles=bars.slice(1).map((v,i)=>{
-    const y=bars[i],top=260-Math.max(v,y),h=Math.abs(v-y)
-    return `<g transform="translate(${18+i*21} ${top})" fill="${v>y?'#6ce3bb':'#bde6da'}" opacity="${v>y ? .88 : .49}"><rect x="-0.75" y="-9" width="1.5" height="${h+20}"/><rect x="-5" width="10" height="${h}" rx="1.5"/></g>`
+  const closes=[177,164,170,152,137,151,146,122,111,125,107,91,103,115,108,130,123,140,121,112,97,111,87,69,78,64,45,62,53,76,67,47,32]
+  const bars=closes.slice(1).map((close,i)=>{
+    const open=closes[i]+[3,-4,2,0,-2][i%5],top=Math.min(open,close)
+    const wick=6+(i*7)%11,volume=8+Math.abs(close-open)+i*3%16
+    return `<g transform="translate(${8+i*16} 0)" fill="${close<open?'#c8d9ff':'#9b8bfa'}">
+      <rect x="-0.8" y="${top-wick}" width="1.6" height="${Math.abs(close-open)+wick+6+i%10}"/>
+      <rect x="-4.4" y="${top}" width="8.8" height="${Math.max(3,Math.abs(close-open))}" rx="1.3"/>
+      <rect x="-4.4" y="${271-volume}" width="8.8" height="${volume}" rx="1" opacity=".23"/>
+    </g>`
   }).join('')
-  return `<svg class="access-graph" viewBox="0 0 520 245" aria-hidden="true">
-    <defs><pattern id="access-grid" width="52" height="48" patternUnits="userSpaceOnUse"><path d="M52 0H0V48" stroke="#d5fff2" stroke-opacity=".12" fill="none"/></pattern></defs>
-    <rect width="520" height="245" fill="url(#access-grid)"/>${candles}
-    <path d="M0 198 C72 198 129 145 193 148 S286 190 365 138 S465 104 520 65" fill="none" stroke="#f9e3a1" stroke-width="2.1" stroke-linecap="round"/>
+  return `<svg class="access-graph" viewBox="0 0 560 272" aria-hidden="true" focusable="false">
+    <defs>
+      <pattern id="access-grid" width="56" height="44" patternUnits="userSpaceOnUse">
+        <path d="M56 0H0V44" stroke="#cbd5ff" stroke-opacity=".22" fill="none"/>
+      </pattern>
+      <radialGradient id="access-glow"><stop stop-color="#8271ff" stop-opacity=".44"/><stop offset="1" stop-color="#8271ff" stop-opacity="0"/></radialGradient>
+      <linearGradient id="access-trend"><stop stop-color="#abc2ff" stop-opacity=".1"/><stop offset=".55" stop-color="#b5c9ff"/><stop offset="1" stop-color="#f7faff"/></linearGradient>
+    </defs>
+    <ellipse cx="447" cy="92" rx="180" ry="121" fill="url(#access-glow)"/>
+    <rect width="560" height="272" fill="url(#access-grid)"/>
+    <path d="M0 32H560M504 0V272" fill="none" stroke="#d4dcff" stroke-opacity=".38" stroke-dasharray="3 5"/>
+    <path d="M0 196C98 190 132 121 194 130S285 179 362 115 459 116 560 55" fill="none" stroke="url(#access-trend)" stroke-width="2.4"/>
+    <path d="M0 144C102 153 162 75 221 106S303 116 358 74 430 72 476 63 534 27 560 26" fill="none" stroke="#b887ff" stroke-opacity=".72" stroke-width="1.8"/>
+    ${bars}
+    <circle cx="504" cy="32" r="12" fill="#f2f4ff" opacity=".19"/>
+    <circle cx="504" cy="32" r="4.5" fill="#fff"/>
   </svg>`
 }
 

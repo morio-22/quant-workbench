@@ -3,9 +3,16 @@ import {english, tr} from './i18n.js'
 // All plotted samples come from a run snapshot. Missing observations stay missing.
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x))
 const valid = Number.isFinite
-const GREEN = '#039b72', RED = '#ed5960', AMBER = '#df9a28'
-const AXIS = '#85909f', GUIDE = '#e3e9ee'
-const font = 'Arial, "Microsoft YaHei", "PingFang SC", sans-serif'
+// Canvas, HTML legends and inline SVG sparklines share one set of series colors.
+export const chartColors = Object.freeze({
+  primary: '#4F46E5', benchmark: '#B96A12', compare: '#C15218',
+  up: '#D23B54', down: '#2563C9', flat: '#778298',
+  drawdown: '#9333B8', priceDrawdown: '#B53573',
+  averages: Object.freeze(['#BA6A08', '#7C42D3', '#394862', '#C34488'])
+})
+const AXIS = '#67728B', GUIDE = '#E4E8F2'
+const font = '"Inter", "Segoe UI", "Microsoft YaHei UI", "PingFang SC", sans-serif'
+const candleColor = b => b.close > b.open ? chartColors.up : b.close < b.open ? chartColors.down : chartColors.flat
 
 export function candleAvailable(bar) {
   return !bar.suspended && [bar.open, bar.close, bar.high, bar.low, bar.volume].every(v => valid(v) && v > 0)
@@ -63,7 +70,7 @@ function volumeText(v) {
 // matching period in the saved snapshot, even if its value is unavailable.
 export function candleOverlays(bars, overlays, maLabel = tr('均线', 'Moving average')) {
   const legacy = overlays === undefined
-  const specs = legacy ? [{ label: maLabel, color: AMBER }] : overlays
+  const specs = legacy ? [{ label: maLabel, color: chartColors.averages[0] }] : overlays
   return specs.map(({ label, color, period }) => ({
     label, color,
     values: bars.map(b => {
@@ -75,15 +82,15 @@ export function candleOverlays(bars, overlays, maLabel = tr('均线', 'Moving av
 
 export function candleRows(b, overlays, i, executions) {
   return [
-    [tr('开盘 / 收盘', 'Open / close'), number(b.open) + ' / ' + number(b.close)],
+    [tr('开盘 / 收盘', 'Open / close'), number(b.open) + ' / ' + number(b.close), candleColor(b)],
     [tr('最高 / 最低', 'High / low'), number(b.high) + ' / ' + number(b.low)],
     ...overlays.map(line => [line.label, number(line.values[i]), line.color]),
     [tr('成交量', 'Volume'), volumeText(b.volume)],
-    ...(Object.hasOwn(b,'priceDrawdown') ? [[tr('股价距近期高点回撤', 'Below recent high'), percent(b.priceDrawdown)]] : []),
+    ...(Object.hasOwn(b,'priceDrawdown') ? [[tr('股价距近期高点回撤', 'Below recent high'), percent(b.priceDrawdown), chartColors.priceDrawdown]] : []),
     ...executions.map(t => [
       t.side === 'buy' ? tr('买入', 'Buy') : tr('卖出', 'Sell'),
       t.quantity + tr(' 股 × ', ' shares × ') + number(t.price, 5),
-      t.side === 'buy' ? RED : GREEN
+      t.side === 'buy' ? chartColors.up : chartColors.down
     ])
   ]
 }
@@ -91,21 +98,21 @@ export function candleRows(b, overlays, i, executions) {
 function createTip(host) {
   const tip = document.createElement('div')
   tip.style.cssText = 'position:absolute;display:none;z-index:2;pointer-events:none;max-width:calc(100% - 8px);' +
-    'padding:10px 12px;border:1px solid #dfe6eb;border-radius:9px;background:rgba(255,255,255,.97);' +
-    'box-shadow:0 4px 18px #16293616;color:#243143;font:12px/1.65 ' + font + ';font-variant-numeric:tabular-nums;'
+    'padding:10px 13px;border:1px solid #DDE2F1;border-radius:10px;background:rgba(255,255,255,.98);' +
+    'box-shadow:0 5px 20px #2524501a;color:#222844;font:12px/1.7 ' + font + ';font-variant-numeric:tabular-nums;'
   host.append(tip)
   return function show(x, top, date, rows) {
     if (!date) { tip.style.display = 'none'; return }
     tip.replaceChildren()
     const title = document.createElement('div')
-    title.style.cssText = 'font-weight:600;padding:0 0 4px;color:#38475a;'
+    title.style.cssText = 'font-weight:650;padding:0 0 5px;margin:0 0 5px;border-bottom:1px solid #E7EAF5;color:#303758;'
     title.textContent = date
     tip.append(title)
     rows.forEach(([label, value, color]) => {
       const row = document.createElement('div')
-      row.style.cssText = 'display:flex;align-items:center;gap:14px;justify-content:space-between;'
+      row.style.cssText = 'display:flex;align-items:center;gap:16px;justify-content:space-between;'
       const name = document.createElement('span')
-      name.style.cssText = 'min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#637287'
+      name.style.cssText = 'min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#58627D'
       if (color) {
         const swatch = document.createElement('i')
         swatch.style.cssText = 'display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:6px;vertical-align:1px;'
@@ -114,7 +121,7 @@ function createTip(host) {
       }
       name.append(label)
       const amount = document.createElement('span')
-      amount.style.cssText = 'font-weight:600;white-space:nowrap'
+      amount.style.cssText = 'font-weight:600;white-space:nowrap;flex:none'
       amount.textContent = value
       row.append(name, amount)
       tip.append(row)
@@ -134,7 +141,7 @@ export function mountChart(element, options) {
   const price = options.format === 'price'
   const asPct = !candles && options.format !== 'nav' && !price
   const lines = (options.lines || []).map((l, i) => ({
-    color: i === 0 ? (dd ? RED : GREEN) : i === 1 ? '#94a3b8' : '#5375df',
+    color: i === 0 ? (dd ? chartColors.drawdown : chartColors.primary) : i === 1 ? chartColors.benchmark : chartColors.compare,
     fill: i === 0, ...l
   }))
   const overlays = candles ? candleOverlays(bars, options.overlays, maLabel) : []
@@ -208,6 +215,7 @@ export function mountChart(element, options) {
     ctx.arc(cx, cy, radius, 0, Math.PI * 2)
     ctx.fillStyle = fill
     ctx.fill()
+    if (!border) return
     ctx.lineWidth = borderWidth
     ctx.strokeStyle = border
     ctx.stroke()
@@ -256,7 +264,7 @@ export function mountChart(element, options) {
     ticks.forEach((v, i) => {
       const sy = Math.round(y(v)) + .5
       const baseline = !candles && !price && v === (asPct ? 0 : 1)
-      path(left, sy, right, sy, baseline ? '#cbd5dd' : GUIDE, 1, baseline ? [4, 3] : [3, 4])
+      path(left, sy, right, sy, baseline ? '#BFC6DE' : GUIDE, 1, baseline ? [4, 3] : [3, 4])
       text(labels[i], left - 10, sy, 'right', AXIS, labelSize)
     })
     dateAxis()
@@ -302,7 +310,8 @@ export function mountChart(element, options) {
       ctx.fillStyle = color
       const hex = ctx.fillStyle
       if (!/^#[\da-f]{6}$/i.test(hex)) return
-      gradient.addColorStop(0, hex + (dd ? '36' : '2d'))
+      gradient.addColorStop(0, hex + (dd ? '35' : '31'))
+      gradient.addColorStop(.65, hex + '12')
       gradient.addColorStop(1, hex + '02')
       ctx.fillStyle = gradient
     } else {
@@ -343,12 +352,12 @@ export function mountChart(element, options) {
       const b = bars[i]
       const sx = x(i)
       if (i === selected) {
-        ctx.fillStyle = '#5375df13'
+        ctx.fillStyle = chartColors.primary + '16'
         const band = Math.max(8, dx)
         ctx.fillRect(sx - band / 2, top - 9, band, areaBottom - top + 9)
       }
       if (!candleAvailable(b)) continue
-      const color = b.close > b.open ? RED : b.close < b.open ? GREEN : '#8c99aa'
+      const color = candleColor(b)
       path(sx, y(b.high), sx, y(b.low), color, 1)
       ctx.fillStyle = color
       ctx.fillRect(sx - barWidth / 2, y(Math.max(b.open, b.close)), barWidth, Math.max(1, Math.abs(y(b.open) - y(b.close))))
@@ -368,17 +377,24 @@ export function mountChart(element, options) {
       const buy = trade.side === 'buy'
       const sx = x(i), anchor = y(buy ? bars[i].low : bars[i].high)
       const direction = buy ? 1 : -1
-      const color = buy ? RED : GREEN
+      const color = buy ? chartColors.up : chartColors.down
       const radius = i === selected ? 11 : 9
       const candidates = [1, 2, 3, 4, 5].map(l => anchor + direction * (l * 21 - 3))
       const cy = candidates.find(c => c > radius && c < volumeTop - radius &&
         placed.every(m => Math.abs(m.x - sx) > 21 || Math.abs(m.y - c) > 20))
       if (cy === undefined) {
-        dot(sx, anchor + direction * 5, 3, color)
+        // Dense views still distinguish buys (up) and sells (down) by shape.
+        ctx.beginPath()
+        ctx.moveTo(sx, anchor + direction * 2)
+        ctx.lineTo(sx - 4, anchor + direction * 9)
+        ctx.lineTo(sx + 4, anchor + direction * 9)
+        ctx.closePath()
+        ctx.fillStyle = color
+        ctx.fill()
         continue
       }
       path(sx, anchor + direction * 2, sx, cy, color, 1)
-      dot(sx, cy, radius, color)
+      dot(sx, cy, radius, color, '#fff', i === selected ? 2.2 : 1.5)
       text(buy ? 'B' : 'S', sx, cy + .5, 'center', '#fff', 11, 700)
       placed.push({ x: sx, y: cy })
     }
@@ -390,9 +406,9 @@ export function mountChart(element, options) {
     const rows = []
     ctx.save()
     ctx.globalAlpha = .78
-    path(sx, top, sx, areaBottom, '#9dadbc', 1, [3, 3])
+    path(sx, top, sx, areaBottom, '#737F9E', 1, [4, 3])
     if (hover !== -1 && mouseY != null && mouseY >= top && mouseY <= areaBottom)
-      path(left, mouseY, right, mouseY, '#9dadbc', 1, [3, 3])
+      path(left, mouseY, right, mouseY, '#737F9E', 1, [4, 3])
     ctx.restore()
     if (candles) {
       const b = bars[i]
@@ -407,12 +423,18 @@ export function mountChart(element, options) {
       const executions = tradeMap.get(activeDate) || []
       rows.push(...candleRows(b, overlays, i, executions))
       for (const t of executions) {
-        dot(sx, y(t.price), 4, t.side === 'buy' ? RED : GREEN)
+        dot(sx, y(t.price), 4, t.side === 'buy' ? chartColors.up : chartColors.down)
       }
     } else {
       lines.forEach((line, j) => {
         const v = values[j][i]
-        if (valid(v)) dot(sx, y(v), 4, line.color, '#fff', 2)
+        if (valid(v)) {
+          ctx.save()
+          ctx.globalAlpha = .13
+          dot(sx, y(v), 7, line.color, null)
+          ctx.restore()
+          dot(sx, y(v), 4, line.color, '#fff', 1.7)
+        }
         rows.push([line.label, asPct ? percent(v) : number(v, price ? 2 : 4), line.color])
       })
     }

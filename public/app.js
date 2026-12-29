@@ -3,6 +3,7 @@ import {tr,english,translate,setLanguage,securityName,symbolQuery} from './i18n.
 import {settingsBody,bindSettings} from './settings.js'
 import {modeNames,agentNames,datesFor,quickPreview,market,universe,marketDetail,reportView,chartSpec,qualityDialog} from './research.js'
 import {E,$,icon,btn,ib,names,stock,ideas,loading,flag,logs,titleOf} from './ui.js'
+import {openFinder} from './finder.js'
 import {mountChart} from './charts.js'
 import {pages,shell,home,lab,table,chat,editor} from './workspace.js'
 import {both,detail,comparison,compareLines,overlays} from './results.js'
@@ -480,6 +481,7 @@ async function act(el){
   }
   case 'settings':settings();break
   case 'close':$('#dialog').close();break
+  case 'find':openFinder(s.data,go);break
   case 'account':toggleAccount(el);break
   case 'logout':await logout();break
   case 'open-archive':
@@ -537,6 +539,12 @@ document.addEventListener('click',e=>{
 })
 document.addEventListener('submit',e=>e.preventDefault())
 document.addEventListener('keydown',e=>{
+ if(e.target.closest?.('.finder'))return
+ if((e.ctrlKey||e.metaKey)&&!e.altKey&&e.key.toLowerCase()==='k'&&!e.isComposing&&!$('dialog[open]')){
+  const find=$('.find-trigger')
+  if(find){e.preventDefault();if(!e.repeat)find.click()}
+  return
+ }
  if(e.key==='Escape'&&closeAccount(true)){e.preventDefault();return}
  if(e.key==='Escape'&&s.mobile){s.mobile=false;$('.frame').classList.remove('menu')}
  if(e.key!=='Enter'||e.isComposing)return

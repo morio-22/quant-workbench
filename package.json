@@ -1,6 +1,6 @@
 {
   "name": "quant-research-workbench",
-  "version": "1.5.1",
+  "version": "1.6.0",
   "productName": "QuantLab",
   "description": "A local workspace for historical A-share research and reproducible backtests",
   "author": "morio-22",

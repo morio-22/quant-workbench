@@ -1,40 +1,40 @@
 .flag{border-radius:9px;padding:12px 15px;font-size:13px;color:#526574;background:#edf2f6;display:flex;align-items:flex-start;gap:9px;line-height:1.7;overflow-wrap:anywhere}
 .flag svg{margin-top:3px}
 .flag.error,.log.failed,.log.failed small{color:#bb3442;background:#fff0f1}
-.flag.success{color:var(--green);background:var(--soft)}
+.flag.success{color:var(--accent);background:var(--soft)}
 .flag.warn{color:#9a661f;background:#fff5df}
 main>.flag{margin-bottom:15px}
 .labgrid{display:grid;grid-template-columns:minmax(0,.87fr) minmax(0,1.13fr);gap:var(--gap);align-items:start}
 .chat{position:sticky;top:16px;display:flex;flex-direction:column;height:calc(100vh - 180px);min-height:540px;max-height:1070px}
-.aiicon{background:var(--soft);color:var(--green);width:30px;height:30px;border-radius:9px}
+.aiicon{background:var(--soft);color:var(--accent);width:30px;height:30px;border-radius:9px}
 .chatbody{flex:1;overflow-y:auto;scrollbar-width:thin;padding:20px;min-height:0}
 .chatbottom{padding:0 18px 18px}
-.chatbottom .composer{border-color:#cbded9}
+.chatbottom .composer{border-color:#c8ceea}
 .chatbottom small{font-size:11px}
 .welcome{max-width:420px;margin:5vh auto 0;padding:0 12px}
-.welcome>.aiicon{height:47px;width:47px;border-radius:14px;margin-bottom:17px;background:linear-gradient(135deg,#d4f5e8,#ecfbf5)}
+.welcome>.aiicon{height:47px;width:47px;border-radius:14px;margin-bottom:17px;background:linear-gradient(135deg,#e2e4ff,#f0f1ff)}
 .welcome h2{font-size:19px;margin-bottom:10px;white-space:normal}
 .welcome p{font-size:14px;color:#72808d;margin:0 0 18px}
 .welcome .ideas{gap:8px}
 .welcome .ideas button{padding:10px 13px;border:1px solid var(--line);height:auto;border-radius:9px}
-.welcome .ideas button:hover{background:var(--soft);border-color:#d4eee4}
-.user-msg{white-space:pre-wrap;overflow-wrap:anywhere;background:#e7f6f1;color:#244f45;margin:0 0 20px auto;width:fit-content;max-width:88%;padding:11px 15px;border-radius:12px 4px 12px 12px;font-size:13px;line-height:1.85}
+.welcome .ideas button:hover{background:var(--soft);border-color:#d9ddff}
+.user-msg{white-space:pre-wrap;overflow-wrap:anywhere;background:#edefff;color:#393772;margin:0 0 20px auto;width:fit-content;max-width:88%;padding:11px 15px;border-radius:12px 4px 12px 12px;font-size:13px;line-height:1.85}
 .ai-msg{display:flex;align-items:flex-start;gap:11px;margin-bottom:23px;font-size:13px}
 .ai-msg>div:last-child{flex:1;min-width:0}
 .ai-msg p,.pad p{overflow-wrap:anywhere}
 .ai-msg p{margin:2px 0 10px}
-.response{border:1px solid #d5ebe4;border-radius:12px;padding:14px;background:linear-gradient(135deg,#f3fcf9,#fff);margin-top:12px}
+.response{border:1px solid #dbe0f7;border-radius:12px;padding:14px;background:linear-gradient(135deg,#f6f7ff,#fff);margin-top:12px}
 .response p{margin:8px 0}
 .response small{margin-left:auto}
 .logs{margin:12px 0}
-.log{display:flex;align-items:center;gap:10px;font-size:13px;padding:10px 0;border-bottom:1px solid #eef1f3;color:var(--green)}
+.log{display:flex;align-items:center;gap:10px;font-size:13px;padding:10px 0;border-bottom:1px solid #eef1f3;color:var(--accent)}
 .log span{color:var(--text);min-width:93px}
 .log time{color:var(--dim);margin-left:auto;font-size:12px}
 .log:last-child{border:none}
 .brief .log{border:0;font-size:12px;padding:4px 0;gap:6px;flex-wrap:wrap}
 .brief .log span{color:#758290}
 .brief .log.failed small{display:none}
-.vv{font-size:12px;padding:2px 7px;background:var(--soft);color:var(--green);font-weight:600}
+.vv{font-size:12px;padding:2px 7px;background:var(--soft);color:var(--accent);font-weight:600}
 fieldset{border:0;min-width:0;padding:0}
 .formbody{padding:17px 22px 2px}
 .grid2,.grid3{display:grid;gap:12px 15px;margin-bottom:13px;grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -62,8 +62,8 @@ fieldset{border:0;min-width:0;padding:0}
 .detailheading p{color:#798693;font-size:13px;margin-top:7px}
 .tabs{display:flex;align-items:center;gap:26px;margin:2px 0 20px;border-bottom:1px solid #dfe5e9;overflow:auto;scrollbar-width:thin}
 .tabs button{font-size:14px;color:#63707f;height:42px;padding:0 2px;border-bottom:2px solid transparent}
-.tabs button.active{color:var(--green);font-weight:600;border-bottom:2px solid var(--accent)}
-.tabs button:hover{color:var(--green)}
+.tabs button.active{color:var(--accent);font-weight:600;border-bottom:2px solid var(--accent)}
+.tabs button:hover{color:var(--accent)}
 .tabs .textbtn{font-size:13px}
 .stack{display:grid;gap:var(--gap);grid-template-columns:minmax(0,1fr)}
 .twocol{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--gap)}
@@ -91,14 +91,17 @@ fieldset{border:0;min-width:0;padding:0}
 .quote b{color:var(--ink)}
 .chartfoot{margin:15px 24px 1px}
 .trades td{height:48px}
-.trades td:last-child svg{color:var(--green)}
+.trades td:last-child svg{color:var(--accent)}
 .selectors .card{display:flex;align-items:center;gap:14px;padding:18px 22px}
 .selectors .card>div{flex:1;min-width:0}
 .selectors .picker{font-size:14px;color:var(--ink);font-weight:600}
 .selectors p{font-size:12px;color:var(--dim);margin-top:3px}
-.alpha{width:34px;height:34px;border-radius:10px;background:var(--soft);color:var(--green);font-size:16px}
-.alpha.blue{color:#5676da;background:#eef2ff}
-.blue-text{color:#5676da}
+.alpha{width:34px;height:34px;border-radius:10px;background:var(--soft);color:var(--accent);font-size:16px}
+.alpha.blue{background:#fff1e8}
+.alpha.blue,.blue-text{color:#c15218}
+.primary-text{color:var(--accent)}
+.drawdown-value{color:#9333b8}
+.price-drawdown-value{color:#b53573}
 .comparison td{height:48px}
 .comparison th{border-top:0}
 .changes{padding:13px 22px;border-top:1px solid var(--line);font-size:13px;flex-wrap:wrap;overflow-wrap:anywhere}
@@ -125,6 +128,7 @@ fieldset{border:0;min-width:0;padding:0}
  td{height:66px}
 }
 @media(max-width:1220px){
+ html[lang=en] nav button{font-size:13px;padding-inline:9px;gap:9px}
  :root{--side:192px;--gap:16px}
  aside{padding:0 11px}
  main{padding:22px}
@@ -149,7 +153,9 @@ fieldset{border:0;min-width:0;padding:0}
  .facts{grid-template-columns:1fr}
 }
 @media(min-width:881px) and (max-width:1070px){
+ html[lang=en] nav button{font-size:12px;padding-inline:6px;gap:7px}
  :root{--side:166px}
+ html[lang=en] :is(.frame:not(.fold) aside){padding-inline:7px}
  .brand{font-size:20px;padding-inline:4px}
  nav button,.shortcut{padding-inline:9px;gap:8px}
  .dashgrid{grid-template-columns:minmax(0,1fr) 258px;gap:13px}

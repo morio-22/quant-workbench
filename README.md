@@ -78,6 +78,10 @@ On a fresh checkout, create a local account, choose **Not now** and select **Use
 4. Inspect the generated expressions and costs. In **Backtest Details**, select a fill in **Trades** to find it on the candle chart. Open **NAV & drawdown** to see the strategy alongside buy and hold.
 5. Change the moving average window and run the study again. **Strategy Comparison** keeps both versions and flags different date ranges. Results from tuning on the same period are in-sample.
 
+Select **Quick find** in the sidebar or press **Ctrl+K** (**⌘K** on macOS) to search the current account and data source. Combine a symbol with a version, for example `600519 v2`. Use the arrow keys and Enter to open a record or Escape to dismiss the search.
+
+Candles use red for rising prices and blue for falling prices. The indigo curve tracks the strategy and the dashed amber curve tracks buy and hold. Purple marks strategy drawdown and magenta marks the price decline from a recent high.
+
 ![Backtest showing the benchmark, performance metrics and the exact rules used](docs/images/backtest.png)
 
 ## Learn by tracing a run
