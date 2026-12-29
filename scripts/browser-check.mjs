@@ -64,7 +64,12 @@ try{
   const act=a=>page.locator('[data-act="'+a+'"]').first().click()
   const wait=selector=>page.locator(selector).first().waitFor()
   const input=(name,value)=>page.locator('[name="'+name+'"]').fill(value)
-  const say=async text=>{await page.locator('#prompt').fill(text);await act('send')}
+  const say=async text=>{
+    await page.locator('#prompt').fill(text)
+    const submitted=page.waitForRequest(r=>r.method()==='POST'&&r.url()===root+'api/run')
+    const [request]=await Promise.all([submitted,act('send')])
+    assert.equal(request.postDataJSON().prompt,text)
+  }
   const contains=async text=>page.getByText(text,{exact:false}).first().waitFor()
   const shot=async file=>{
     if(!process.env.SCREENSHOT_DIR)return
@@ -213,8 +218,12 @@ try{
     console.log('通过：存档搜索、同号指数隔离、研究报告、追问、刷新回看和用户自定义回测')
   }
   await click('新建研究')
+  // The overview also has a prompt. Wait for the lab to replace it before typing.
+  await wait('#editor')
+  await wait('header .mode.demo')
   await say('给这只股票设计一条策略：股价较近 60 个交易日最高收盘价回落至少 10%，且重新站上 20 日均线时买入；跌破均线时退出。与买入持有比较。')
-  await wait('.response')
+  await wait('.response,.chatbody .flag.error')
+  assert.equal(await page.locator('.chatbody .flag.error').count(),0,await page.locator('.chatbody').innerText())
   await shot('lab')
   await click('查看回测详情')
   await wait('#returns canvas')
