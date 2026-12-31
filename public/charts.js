@@ -6,7 +6,8 @@ const valid = Number.isFinite
 // Canvas, HTML legends and inline SVG sparklines share one set of series colors.
 export const chartColors = Object.freeze({
   primary: '#4F46E5', benchmark: '#B96A12', compare: '#C15218',
-  up: '#D23B54', down: '#2563C9', flat: '#778298',
+  up: '#D23B54', down: '#008052', flat: '#778298',
+  sell: '#2563C9',
   drawdown: '#9333B8', priceDrawdown: '#B53573',
   averages: Object.freeze(['#BA6A08', '#7C42D3', '#394862', '#C34488'])
 })
@@ -81,16 +82,17 @@ export function candleOverlays(bars, overlays, maLabel = tr('均线', 'Moving av
 }
 
 export function candleRows(b, overlays, i, executions) {
+  const direction = candleColor(b)
   return [
-    [tr('开盘 / 收盘', 'Open / close'), number(b.open) + ' / ' + number(b.close), candleColor(b)],
+    [tr('开盘 / 收盘', 'Open / close'), number(b.open) + ' / ' + number(b.close), direction],
     [tr('最高 / 最低', 'High / low'), number(b.high) + ' / ' + number(b.low)],
     ...overlays.map(line => [line.label, number(line.values[i]), line.color]),
-    [tr('成交量', 'Volume'), volumeText(b.volume)],
+    [tr('成交量', 'Volume'), volumeText(b.volume), direction],
     ...(Object.hasOwn(b,'priceDrawdown') ? [[tr('股价距近期高点回撤', 'Below recent high'), percent(b.priceDrawdown), chartColors.priceDrawdown]] : []),
     ...executions.map(t => [
       t.side === 'buy' ? tr('买入', 'Buy') : tr('卖出', 'Sell'),
       t.quantity + tr(' 股 × ', ' shares × ') + number(t.price, 5),
-      t.side === 'buy' ? chartColors.up : chartColors.down
+      t.side === 'buy' ? chartColors.up : chartColors.sell
     ])
   ]
 }
@@ -377,7 +379,7 @@ export function mountChart(element, options) {
       const buy = trade.side === 'buy'
       const sx = x(i), anchor = y(buy ? bars[i].low : bars[i].high)
       const direction = buy ? 1 : -1
-      const color = buy ? chartColors.up : chartColors.down
+      const color = buy ? chartColors.up : chartColors.sell
       const radius = i === selected ? 11 : 9
       const candidates = [1, 2, 3, 4, 5].map(l => anchor + direction * (l * 21 - 3))
       const cy = candidates.find(c => c > radius && c < volumeTop - radius &&
@@ -423,7 +425,7 @@ export function mountChart(element, options) {
       const executions = tradeMap.get(activeDate) || []
       rows.push(...candleRows(b, overlays, i, executions))
       for (const t of executions) {
-        dot(sx, y(t.price), 4, t.side === 'buy' ? chartColors.up : chartColors.down)
+        dot(sx, y(t.price), 4, t.side === 'buy' ? chartColors.up : chartColors.sell)
       }
     } else {
       lines.forEach((line, j) => {

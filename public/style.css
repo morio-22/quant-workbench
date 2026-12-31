@@ -1,4 +1,4 @@
-:root{--bg:#f5f6fc;--ink:#18213b;--text:#404b68;--dim:#69758d;--light:#8793ad;--line:#e3e7f1;--faint:#f5f6fc;--accent:#4f46e5;--accent-hover:#4038c8;--soft:#eeefff;--red:#d23b54;--down:#2563c9;--side:226px;--gap:20px;color-scheme:light;accent-color:var(--accent);font:14px/1.55 "Inter","Segoe UI","Microsoft YaHei UI","Microsoft YaHei","PingFang SC",sans-serif;color:var(--ink);font-synthesis:weight;background:var(--bg);font-variant-numeric:tabular-nums}
+:root{--bg:#f5f6fc;--ink:#18213b;--text:#404b68;--dim:#69758d;--light:#8793ad;--line:#e3e7f1;--faint:#f5f6fc;--accent:#4f46e5;--accent-hover:#4038c8;--soft:#eeefff;--red:#d23b54;--down:#008052;--sell:#2563c9;--side:226px;--gap:20px;color-scheme:light;accent-color:var(--accent);font:14px/1.55 "Inter","Segoe UI","Microsoft YaHei UI","Microsoft YaHei","PingFang SC",sans-serif;color:var(--ink);font-synthesis:weight;background:var(--bg);font-variant-numeric:tabular-nums}
 *{box-sizing:border-box}
 body,h1,h2,h3,p,button,fieldset,textarea{margin:0}
 button,input,select,textarea{font:inherit;line-height:inherit;color:inherit;outline:none}
@@ -36,8 +36,9 @@ small,.dim,.subtle{font-size:12px;color:var(--dim);font-weight:400}
 .link:hover{color:#362daa}
 .textbtn{height:30px;border:0;padding:0;background:none;box-shadow:none}
 .textbtn:hover{background:none}
-.positive,.up{color:var(--red)}
-.negative,.down{color:var(--down)}
+.positive,.trade-buy{color:var(--red)}
+.negative{color:var(--down)}
+.trade-sell{color:var(--sell)}
 .divider{height:15px;width:1px;background:var(--line);display:inline-block;flex:none}
 .frame{min-height:100vh}
 .mask{display:none}

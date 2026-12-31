@@ -31,7 +31,7 @@ function assumptions(r){
  const a=r.strategy,p=a.params
  const params=Object.entries(p).filter(([k])=>new RegExp('\\b'+k+'\\b','i').test(a.buy+' '+a.sell))
  return `<section class="card pad"><h2>${tr('策略快照','Strategy snapshot')} ${ver(r.version)}</h2>
- <div class="rules"><small class="up">${side(true)}</small><code>${E(a.buy)}</code><small class="down">${side(false)}</small><code>${E(a.sell)}</code></div>
+ <div class="rules"><small class="trade-buy">${side(true)}</small><code>${E(a.buy)}</code><small class="trade-sell">${side(false)}</small><code>${E(a.sell)}</code></div>
  <div class="facts">${params.map(([k,v])=>pairs(k,v)).join('')}
  ${pairs(tr('目标仓位','Target exposure'),a.position+'%')}
  ${pairs(tr('初始资金','Starting capital'),num(a.capital,0)+tr(' 元',' CNY'))}
@@ -69,10 +69,10 @@ function candles(r,date){
  const note=tr(`高点回落按当日收盘价与近 ${a.lookback} 个有效交易日的最高收盘价计算，按正数显示。策略净值回撤见「净值与回撤」。`,
    `The price decline is the positive percentage below the highest close in the last ${a.lookback} valid sessions. For portfolio losses from peak NAV, open “NAV & drawdown”.`)
  return `<section class="card chartcard">
- <div class="bar"><div class="flex titlepair"><h2>${E(stock(r.symbol))} · ${tr('日线','Daily')}</h2>${legend(overlays(r)??[{color:chartColors.averages[0],label:'MA'+a.ma}])}${r.result.maPeriods?.length>4?'<small>'+tr('仅显示前 4 条均线','First 4 MAs shown')+'</small>':''}<div class="key"><b class="up">B ${side(true)}</b><b class="down">S ${side(false)}</b></div></div>${ranges(date?-1:126)}</div>
+ <div class="bar"><div class="flex titlepair"><h2>${E(stock(r.symbol))} · ${tr('日线','Daily')}</h2>${legend(overlays(r)??[{color:chartColors.averages[0],label:'MA'+a.ma}])}${r.result.maPeriods?.length>4?'<small>'+tr('仅显示前 4 条均线','First 4 MAs shown')+'</small>':''}<div class="key"><b class="trade-buy">B ${side(true)}</b><b class="trade-sell">S ${side(false)}</b></div></div>${ranges(date?-1:126)}</div>
  <div class="quote"><b>${date?tr('成交定位 · ','Trade on '):''}${E(x.date)}</b>${quotes.map(([zh,en,v])=>`<span>${tr(zh,en)} ${num(v)}</span>`).join('')}<span>${tr(`距近 ${a.lookback} 日高点回落`,`Below ${a.lookback}-day high`)} <b class="price-drawdown-value">${pct(x.priceDrawdown)}</b></span></div>
  <div class="plot candles" id="candles"></div>
- <div class="chartfoot">${hint()}<span>${E(translate(r.adjustment||'—'))} · ${tr('红涨蓝跌','Red up, blue down')}</span></div></section>
+ <div class="chartfoot">${hint()}<span>${E(translate(r.adjustment||'—'))} · ${tr('红涨绿跌 · 平盘灰色','Red up, green down, gray flat')}</span></div></section>
  ${flag(note)}`
 }
 function drawdown(r){
@@ -86,7 +86,7 @@ function trades(r){
  const headers=tr(['信号日期','成交日期','方向','成交价','股数','成交额（元）','佣金','印花税','滑点成本','定位'],['Signal date','Fill date','Side','Fill price','Shares','Value (CNY)','Commission','Stamp duty','Slippage','Chart'])
  return `<section class="card"><div class="bar"><div class="flex"><h2>${tr('成交明细','Trade history')}</h2><span class="count">${list.length}${tr(' 笔','')}</span></div>${btn('csv',tr('导出 CSV','Export CSV'),'Download')}</div>
  ${list.length?`<div class="tablewrap"><table class="trades"><thead><tr>${headers.map(h=>`<th>${h}</th>`).join('')}</tr></thead>
- <tbody>${list.map(t=>`<tr role="button" tabindex="0" data-act="trade" data-date="${E(t.date)}"><td>${E(t.signalDate)}</td><td>${E(t.date)}</td><td><b class="${t.side==='buy'?'up':'down'}">${side(t.side==='buy')}</b></td><td>${num(t.price,5)}</td><td>${num(t.quantity,0)}</td><td>${num(t.amount)}</td><td>${num(t.commission)}</td><td>${num(t.stamp)}</td><td>${num(t.slippage)}</td><td class="primary-text">${icon('ChartCandlestick',17)}</td></tr>`).join('')}</tbody></table></div>`:empty(tr('区间内没有成交','No trades in this period'),tr('可在数据与日志中核对是否有停牌、封板或资金不足等情况。','Check Data & logs for suspensions, price limits or insufficient capital.'))}
+ <tbody>${list.map(t=>`<tr role="button" tabindex="0" data-act="trade" data-date="${E(t.date)}"><td>${E(t.signalDate)}</td><td>${E(t.date)}</td><td><b class="${t.side==='buy'?'trade-buy':'trade-sell'}">${side(t.side==='buy')}</b></td><td>${num(t.price,5)}</td><td>${num(t.quantity,0)}</td><td>${num(t.amount)}</td><td>${num(t.commission)}</td><td>${num(t.stamp)}</td><td>${num(t.slippage)}</td><td class="primary-text">${icon('ChartCandlestick',17)}</td></tr>`).join('')}</tbody></table></div>`:empty(tr('区间内没有成交','No trades in this period'),tr('可在数据与日志中核对是否有停牌、封板或资金不足等情况。','Check Data & logs for suspensions, price limits or insufficient capital.'))}
  </section>${flag(tr('点击一笔交易即可定位 K 线。滑点已计入成交价，佣金与印花税另计。成交价格在此保留 5 位小数，精确值见运行快照。','Select a trade to locate its candle. Fill prices include slippage. Commission and stamp duty are separate. The table shows five decimals. The run snapshot keeps full precision.'))}`
 }
 

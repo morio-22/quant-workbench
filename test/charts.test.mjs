@@ -75,7 +75,7 @@ test('Switching chart language keeps the original series, execution price and tr
     setLanguage(language)
     const isEnglish = language === 'en'
     const rows = candleRows(bar, [], 0, [trade])
-    assert.deepEqual(rows[2],isEnglish ? ['Volume','125.0K'] : ['成交量','12.5万'])
+    assert.deepEqual(rows[2],isEnglish ? ['Volume','125.0K','#778298'] : ['成交量','12.5万','#778298'])
     assert.equal(rows.at(-1)[1],isEnglish ? '100 shares × 10.15427' : '100 股 × 10.15427')
     assert.deepEqual(both(run).map(line => line.points),values)
     const history = detail({tab:3},run)

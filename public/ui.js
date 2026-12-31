@@ -62,5 +62,5 @@ onLanguageChange(()=>{
 })
 export function kpis(r,compact=false){
  const m=r.metrics||r.result.metrics,b=r.benchmarkMetrics||r.result.benchmarkMetrics
- return `<div class="kpis ${compact?'compact':''}">${metrics.map(([k,label,hint],i)=>`<div><div class="klabel" title="${hint}">${label}${compact?'':icon('Info',13)}</div><strong class="${i===0?tone(m[k]):i===1?'drawdown-value':''}">${i===2?m[k]:pct(m[k],!i)}</strong>${compact?'':`<small>${tr('买入持有','Buy and hold')} &nbsp;${i===2?b[k]:pct(b[k],!i)}</small>`}</div>`).join('')}</div>`
+ return `<div class="kpis ${compact?'compact':''}">${metrics.map(([k,label,hint],i)=>`<div><div class="klabel" title="${hint}">${label}${compact?'':icon('Info',13)}</div><strong class="${i===0?tone(m[k]):i===1?'drawdown-value':''}">${i===2?m[k]:pct(m[k],!i)}</strong>${compact?'':`<small>${tr('买入持有','Buy and hold')} &nbsp;<span class="${i===0?tone(b[k]):''}">${i===2?b[k]:pct(b[k],!i)}</span></small>`}</div>`).join('')}</div>`
 }

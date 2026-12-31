@@ -80,7 +80,7 @@ On a fresh checkout, create a local account, choose **Not now** and select **Use
 
 Select **Quick find** in the sidebar or press **Ctrl+K** (**⌘K** on macOS) to search the current account and data source. Combine a symbol with a version, for example `600519 v2`. Use the arrow keys and Enter to open a record or Escape to dismiss the search.
 
-Candles use red for rising prices and blue for falling prices. The indigo curve tracks the strategy and the dashed amber curve tracks buy and hold. Purple marks strategy drawdown and magenta marks the price decline from a recent high.
+Candles and volume bars use red when the close is above the open, green when it is below, and gray when the two are equal. Positive returns are red and negative returns are green. The red B and blue S markers indicate trade direction independently of price movement. The indigo curve tracks the strategy and the dashed amber curve tracks buy and hold. Purple marks strategy drawdown and magenta marks the price decline from a recent high.
 
 ![Backtest showing the benchmark, performance metrics and the exact rules used](docs/images/backtest.png)
 

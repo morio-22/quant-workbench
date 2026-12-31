@@ -88,7 +88,7 @@ fieldset{border:0;min-width:0;padding:0}
 .chartcard .titlepair{gap:24px}
 .key,.quote{font-size:12px}
 .quote{padding:0 24px 4px;color:#647382;gap:17px;flex-wrap:wrap}
-.quote b{color:var(--ink)}
+:where(.quote) b{color:var(--ink)}
 .chartfoot{margin:15px 24px 1px}
 .trades td{height:48px}
 .trades td:last-child svg{color:var(--accent)}

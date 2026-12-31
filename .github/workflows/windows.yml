@@ -2,7 +2,7 @@ name: Windows desktop checks
 
 on:
   push:
-    branches: [main, desktop-windows, access-and-archives, fix-avatar-menu, indigo-workspace, signal-review]
+    branches: [main, desktop-windows, access-and-archives, fix-avatar-menu, indigo-workspace, signal-review, market-colors]
   workflow_dispatch:
 
 permissions:

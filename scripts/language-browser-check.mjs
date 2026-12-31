@@ -89,6 +89,9 @@ try{
   assert.equal(await el('header .mode.demo').innerText(),'Demo')
   assert.equal(await el('header [data-act="language"]').innerText(),'中文')
   assert.match(await el('main footer').innerText(),/synthetic/i)
+  const change=el('.kpis.compact > div:nth-child(2) strong')
+  assert.match(await change.innerText(),/^-/)
+  assert.equal(await change.evaluate(node=>getComputedStyle(node).color),'rgb(0, 128, 82)')
   await shot('home')
   await mobile('home')
   console.log('PASS: Chinese default, explicit demo selection, unsent draft and language persistence after reload')
@@ -172,6 +175,18 @@ try{
   assert.match(await el('.quote').innerText(),new RegExp('Trade on '+firstDate))
   await el('#candles canvas').hover()
   await el('#candles').getByText('Open / close',{exact:true}).waitFor()
+  assert.match(await el('.chartfoot').innerText(),/Red up, green down, gray flat/)
+  const palette=await el('#candles canvas').evaluate(canvas=>{
+    const pixels=canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data
+    const count={red:0,green:0}
+    for(let i=0;i<pixels.length;i+=4){
+      if(pixels[i]===210&&pixels[i+1]===59&&pixels[i+2]===84)count.red++
+      if(pixels[i]===0&&pixels[i+1]===128&&pixels[i+2]===82)count.green++
+    }
+    return count
+  })
+  assert.ok(palette.red>10&&palette.green>10,'Expected red and green candle bodies')
+  console.log('PASS: red up and green down on the chart and signed quote changes')
   await shot('candles')
   await tab(2)
   await chart('nav','Strategy NAV')
