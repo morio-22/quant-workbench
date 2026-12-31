@@ -3,6 +3,7 @@ import {tr,english,translate,setLanguage,securityName,symbolQuery} from './i18n.
 import {settingsBody,bindSettings} from './settings.js'
 import {modeNames,agentNames,datesFor,quickPreview,market,universe,marketDetail,reportView,chartSpec,qualityDialog} from './research.js'
 import {E,$,icon,btn,ib,names,stock,ideas,loading,flag,logs,titleOf} from './ui.js'
+import {createScanner,scanIntent} from './scan.js'
 import {openFinder} from './finder.js'
 import {mountChart} from './charts.js'
 import {pages,shell,home,lab,table,chat,editor} from './workspace.js'
@@ -19,6 +20,7 @@ const sourceKey='quantSourceV2:'+user.id,plannerKey='quantPlanner:'+user.id
 const savedMode=Object.hasOwn(modeNames,localStorage[sourceKey])?localStorage[sourceKey]:null
 const s={user,mode:savedMode||'archive',planner:localStorage[plannerKey]==='model'?'model':'local',lookup:'',offset:0,inspect:'600519',data:null,fold:localStorage.quantFold==='1',mobile:false,
   page:'home',history:false,tab:0,busy:false,messages:[],quickSymbol:'600519',feature:'',draft:null,cache:new Map()}
+const scanner=createScanner(s,{api,go,preset,download,toast})
 const graphs=new Map(),plots=new Map()
 let querySeq=0,quoteSeq=0,lookupTimer
 function putPlot(id,data,tab='price',count=0){
@@ -203,6 +205,9 @@ async function render(unsent='',marketRange){
        $('#performance').replaceChildren()
        graph('performance',{type:'nav',lines:both(r),format:'percent',compact:true})
      }else if(s.mode!=='real')await preview()
+   }else if(s.page==='scan'){
+     paint('<div id="scan-panel"></div>')
+     scanner.mount()
    }else if(s.page==='market'){
      if(id&&/^(?:\d{6}|000905\.SH)$/.test(id))s.inspect=id
      paint(market(s))
@@ -266,6 +271,7 @@ function settings(){
 async function changeSource(mode){
  if(mode===s.mode)return
  const next=await api('state?mode='+mode)
+ scanner.reset()
  s.mode=mode;localStorage[sourceKey]=mode;s.quickSymbol='600519';s.analysis=null;s.lookup='';s.offset=0
  s.last=s.feature=s.left=s.right=s.current=s.draft=null;s.cache.clear();s.messages=[];s.data=next
  preset();go('home')
@@ -436,6 +442,8 @@ async function act(el){
    graphs.get(p.id)?.setRange(+n);selectRange(p,+n);break
   }
   case 'new':newStudy();go('lab');break
+  case 'watch':await scanner.addFromMarket(el);break
+  case 'scan-version':scanner.review(s.data.runs.find(v=>v.id===id));break
   case 'market':s.inspect=id||s.quickSymbol;go('market');break
   case 'inspect':s.inspect=id;await inspect();break
   case 'interval':{
@@ -514,6 +522,15 @@ async function act(el){
   case 'send':{
     const text=$('#prompt').value.trim()
     if(!text){$('#prompt').focus();return toast(tr('请先输入研究问题','Enter a question first.'))}
+    if(scanIntent(text)){
+      const draft=s.page==='lab'&&!s.analysis?s.draft:null
+      if(draft&&s.dirty&&!draft.studyId){
+        toast(tr('请先保存这份草稿，再用它扫描。','Save this draft before using it in a scan.'))
+        break
+      }
+      scanner.review(draft?.studyId?draft:null,Boolean(draft&&s.dirty))
+      break
+    }
     await run(text);break
   }
   case 'save':case 'validate':await save(a);break

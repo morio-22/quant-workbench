@@ -9,6 +9,7 @@ import {plan,defaultStrategy} from './agent.mjs';
 import {getBars} from './market.mjs';
 import {archiveInfo,searchArchive,archiveBars} from './archive.mjs';
 import {research} from './research.mjs';
+import {scanSignals,validateSymbols} from './scan.mjs';
 
 import {settingsStore,hasModel} from './settings.mjs';
 const loadBars=async (scope,env,archivePath)=>scope.mode==='archive'?archiveBars(scope,archivePath):getBars(scope,env);
@@ -74,7 +75,17 @@ function repository(dir){
    check(runs.some(r=>r.id===id&&r.mode===mode&&!r.seed),'未找到当前模式的运行记录');
    return read(id);
  }
- return {save,record,versions,runs,get};
+ function watchlist(mode,symbols){
+   const id='watchlist-'+checkMode(mode);
+   if(symbols!==undefined){
+     const watchlist=validateSymbols(symbols,true);
+     put({id,watchlist});
+     return watchlist;
+   }
+   try{return validateSymbols(read(id).watchlist,true)}
+   catch(e){if(e.code==='ENOENT')return [];throw Error('无法读取自选列表。')}
+ }
+ return {save,record,versions,runs,get,watchlist};
 }
 
 async function execute(db,input,send,env,archivePath){
@@ -226,7 +237,7 @@ export function createRequestHandler({dataDir=resolve('.local'),secretStore,open
        if(path==='/api/state'){
          const mode=checkMode(url.searchParams.get('mode'));
          const entries=db.runs.filter(r=>r.mode===mode&&!r.seed);
-         return json({mode,defaults:baseline(),runs:entries.filter(r=>r.kind!=='analysis'),
+         return json({mode,defaults:baseline(),watchlist:db.watchlist(mode),runs:entries.filter(r=>r.kind!=='analysis'),
            analyses:entries.filter(r=>r.kind==='analysis'),versions:db.versions.filter(r=>r.mode===mode&&!r.seed),
            archive:archiveInfo(archivePath),config:settings.config()});
        }
@@ -251,6 +262,20 @@ export function createRequestHandler({dataDir=resolve('.local'),secretStore,open
        if(path==='/api/settings')return json(await settings.handle(input));
        if(path==='/api/validate')return json({strategy:checked(input.strategy)});
        if(path==='/api/version')return json(db.save(input));
+       if(path==='/api/watchlist'){
+         const {mode,symbols}=input;
+         check(Array.isArray(symbols),'请输入有效的六位沪深北 A 股代码。');
+         return json({mode,watchlist:db.watchlist(mode,symbols)});
+       }
+       if(path==='/api/scan'){
+         const {mode,start,end,versionId,symbols}=input;
+         validateSymbols(symbols);
+         scope({mode,symbol:symbols[0],start,end});
+         const saved=db.versions.find(v=>v.id===versionId&&v.mode===mode&&!v.seed);
+         check(saved,'当前模式下未找到该策略版本');
+         const env=settings.env();
+         return json(await scanSignals(input,saved,q=>loadBars(q,env,archivePath)));
+       }
        if(path==='/api/run'){
          checkMode(input.mode);
          res.writeHead(200,{'Content-Type':'application/x-ndjson; charset=utf-8'});

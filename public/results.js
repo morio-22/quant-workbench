@@ -61,7 +61,7 @@ function overview(r){
  <div class="twocol"><section class="card pad insight"><h2>${icon('Sparkles',19)}${tr('结果解读','Results')}</h2>
  <p>${comparison}${E(risk)}</p><p>${E(activity)}</p>
  <p class="dim">${r.mode==='demo'?tr('基于合成行情。','Based on synthetic data. '):''}${tr('同一区间内修改参数后的表现属于样本内结果，未做样本外检验。','Retuning on the same period gives in-sample results. There was no out-of-sample test.')}</p>
- ${link('tab',tr('查看交易记录','View trades'),'data-i="3"')}</section>${assumptions(r)}</div>`
+ <div class="scan-actions">${link('tab',tr('查看交易记录','View trades'),'data-i="3"')}${link('scan-version',tr('扫描自选股','Scan watchlist'),'data-id="'+r.id+'"')}</div></section>${assumptions(r)}</div>`
 }
 function candles(r,date){
  const series=r.result.series,x=series.find(d=>d.date===date)||series.at(-1),a=r.strategy.params

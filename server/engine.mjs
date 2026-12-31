@@ -24,8 +24,8 @@ function parse(text, params, label, maPeriods) {
     if (node.type !== type) invalid(type === 'number' ? '此处需要数值' : '此处需要比较或交叉条件');
     return node;
   }
-  const numeric = read => ({ type: 'number', read });
-  const bool = read => ({ type: 'boolean', read });
+  const numeric = (read, bars = 1) => ({ type: 'number', read, bars });
+  const bool = (read, bars) => ({ type: 'boolean', read, bars });
   const isNumber = token => /^\d+(?:\.\d+)?$|^\.\d+$/.test(token);
   function primary(depth) {
     const t = next();
@@ -37,7 +37,7 @@ function parse(text, params, label, maPeriods) {
     }
     if (t === '-' || t === '+') {
       const arg = requireType(expression(6, depth + 1), 'number');
-      return numeric((c, i) => (t === '-' ? -1 : 1) * arg.read(c, i));
+      return numeric((c, i) => (t === '-' ? -1 : 1) * arg.read(c, i), arg.bars);
     }
     if (isNumber(t)) {
       const value = Number(t);
@@ -52,7 +52,7 @@ function parse(text, params, label, maPeriods) {
         if (!Number.isInteger(n) || n < 1 || n > 500) invalid('窗口须为 1–500 的整数或周期参数');
         expect(')');
         if (t === 'ma') maPeriods.add(n);
-        return numeric((c, i) => c.indicator(t, n, i));
+        return numeric((c, i) => c.indicator(t, n, i), n);
       }
       if (t === 'crossup' || t === 'crossdown') {
         const a = requireType(expression(1, depth + 1), 'number');
@@ -64,7 +64,7 @@ function parse(text, params, label, maPeriods) {
           const before = a.read(c, i - 1) - b.read(c, i - 1);
           const now = a.read(c, i) - b.read(c, i);
           return t === 'crossup' ? before <= EPS && now > EPS : before >= -EPS && now < -EPS;
-        });
+        }, Math.max(a.bars, b.bars) + 1);
       }
       invalid('未知函数 ' + t);
     }
@@ -74,12 +74,13 @@ function parse(text, params, label, maPeriods) {
   }
 
   function combine(op, left, right) {
+    const bars = Math.max(left.bars, right.bars);
     if (op === 'or' || op === 'and') {
       requireType(left, 'boolean');
       requireType(right, 'boolean');
       return bool((c, i) => op === 'and'
         ? left.read(c, i) && right.read(c, i)
-        : left.read(c, i) || right.read(c, i));
+        : left.read(c, i) || right.read(c, i), bars);
     }
     requireType(left, 'number');
     requireType(right, 'number');
@@ -95,13 +96,13 @@ function parse(text, params, label, maPeriods) {
           case '==': return Math.abs(d) <= EPS;
           case '!=': return Math.abs(d) > EPS;
         }
-      });
+      }, bars);
     }
     return numeric((c, i) => {
       const a = left.read(c, i), b = right.read(c, i);
       const value = op === '+' ? a + b : op === '-' ? a - b : op === '*' ? a * b : a / b;
       return Number.isFinite(value) ? value : NaN;
-    });
+    }, bars);
   }
 
   function expression(minPriority, depth) {
@@ -115,7 +116,7 @@ function parse(text, params, label, maPeriods) {
   }
   const result = requireType(expression(1, 0), 'boolean');
   if (peek() !== undefined) invalid('多余的符号 ' + peek());
-  return result.read;
+  return result;
 }
 
 export function validateAssumptions(s) {
@@ -142,7 +143,8 @@ function compile(s) {
   const periods = new Set();
   const buy = parse(s.buy, s.params, '买入', periods);
   const sell = parse(s.sell, s.params, '卖出', periods);
-  return { buy, sell, maPeriods: [...periods].sort((a, b) => a - b) };
+  return { buy: buy.read, sell: sell.read, requiredBars: Math.max(buy.bars, sell.bars),
+    maPeriods: [...periods].sort((a, b) => a - b) };
 }
 
 export function validateStrategy(strategy) {
@@ -270,6 +272,48 @@ function checkDate(date, previous) {
   if (date <= previous) fail('行情必须按日期升序且不能重复');
 }
 
+const invalidBar = bar => FIELDS.some(k => !Number.isFinite(bar[k]) || bar[k] <= 0);
+
+// Reuse exactly the same rule interpreter and valid-session sequence as the
+// backtest. A scan deliberately has no portfolio or pending-order state.
+export function signalEvaluator(strategy) {
+  const rule = compile(strategy);
+  return bars => {
+    const context = history(), valid = context.bars;
+    let previous = '';
+    let latestValid = false;
+    for (const bar of bars) {
+      checkDate(bar?.date, previous);
+      previous = bar.date;
+      latestValid = !bar.suspended && !invalidBar(bar);
+      if (latestValid) context.append(bar);
+    }
+    const result = { validCount: valid.length, requiredBars: rule.requiredBars,
+      previous: null, spark: valid.slice(-24).map(b => b.close), recent: [], averages: {},
+      close: null, changePct: null, priceDrawdown: null, buy: false, sell: false };
+    if (!latestValid) return { ...result, status: 'unavailable', reason: '基准日停牌、无成交量或行情无效' };
+    const last = valid.length - 1;
+    for (let i = Math.max(0, last - 4); i <= last; i++) {
+      const buy = rule.buy(context, i), sell = rule.sell(context, i);
+      if (buy || sell) result.recent.push({ date: valid[i].date, buy, sell });
+      if (i === last) Object.assign(result, { buy, sell });
+    }
+    result.close = valid[last].close;
+    const averagesAt = i => Object.fromEntries(rule.maPeriods.map(n => [n, finiteOrNull(context.indicator('ma', n, i))]));
+    result.averages = averagesAt(last);
+    if (last > 0) {
+      const { date, close } = valid[last - 1];
+      result.previous = { date, close, averages: averagesAt(last - 1) };
+      result.changePct = (result.close / close - 1) * 100;
+    }
+    result.priceDrawdown = finiteOrNull(context.indicator('drawdown', strategy.params.lookback, last));
+    // An independent rule or an OR branch can be true before all windows mature.
+    if (!result.buy && !result.sell && valid.length < rule.requiredBars)
+      return { ...result, status: 'warmup', reason: '有效日线不足，指标仍在预热' };
+    return { ...result, status: 'ok', reason: '' };
+  };
+}
+
 export function runBacktest(bars, strategy) {
   const rule = compile(strategy);
   if (!Array.isArray(bars) || !bars.length) fail('区间内没有行情数据');
@@ -280,7 +324,7 @@ export function runBacktest(bars, strategy) {
   for (const bar of bars) {
     checkDate(bar?.date, previous);
     previous = bar.date;
-    const missing = FIELDS.some(k => !Number.isFinite(bar[k]) || bar[k] <= 0);
+    const missing = invalidBar(bar);
     const unavailable = bar.suspended || missing;
     let ma = null, priceDrawdown = null;
     if (unavailable) {

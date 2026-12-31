@@ -84,6 +84,15 @@ Candles use red for rising prices and blue for falling prices. The indigo curve 
 
 ![Backtest showing the benchmark, performance metrics and the exact rules used](docs/images/backtest.png)
 
+## Scan a watchlist
+
+1. Save or backtest a strategy in the Research Lab. Select **Scan watchlist** on a completed backtest, open **Signal scan** in the sidebar, or type *Scan my watchlist*. The text command opens the setup page without fetching prices.
+2. Check the saved version, expressions, parameters and date range. Paste up to 30 six-digit stock codes separated by commas or spaces. Select **Add**. Each local account keeps a separate list per data source. A stock can also be added from the archive browser.
+3. Select **Run scan**. Online mode requires confirmation for each scan. It uses Tushare daily and price-limit requests for up to two stocks concurrently. No model key is needed for this calculation.
+4. Select a stock to inspect the previous and latest valid closes, moving averages, recent rule matches and the price-data digest. **Export JSON** saves the scan results and rules, excluding the raw daily bars. **Review** opens an unsaved copy for one stock and leaves the original study unchanged.
+
+The scan uses the latest returned bar date in the requested interval. If that date precedes the requested end date, a warning shows both dates. Stale, suspended, invalid or missing bars are marked separately. A rule that has enough history may match even while another rule is warming up. The scanner checks both expressions without holdings or pending orders. A match is a historical observation, not a fill or a live alert. The list is saved locally, while the latest scan is kept in memory until the inputs change or the app reloads.
+
 ## Learn by tracing a run
 
 How can you tell whether a backtest used information from the future? Open a trade and compare its signal date with its fill date. Then follow the same run through the code.
@@ -149,6 +158,7 @@ npm run test:access
 npm run test:browser
 npm run test:settings
 npm run test:language
+npm run test:scan
 ```
 
 The browser checks exercise registration, sign-in, consent, isolation, failed checksums, local import, the research flow, API settings, language switching and version comparison. The download test uses a synthetic SQLite stream. No live private archive URL was tested. Provider tests use local fixtures and simulated responses. Live model and Tushare credentials have not been verified.

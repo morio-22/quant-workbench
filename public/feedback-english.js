@@ -1,5 +1,12 @@
 // Match complete system messages only. Keep identifiers, values and unknown text intact.
 const messages={
+  '无法读取自选列表。':'The watchlist could not be loaded.',
+  '当前模式下未找到该策略版本':'This strategy version is not available for this data source.',
+  '请输入有效的六位沪深北 A 股代码。':'Enter a valid six-digit A-share stock code.',
+  '自选列表最多支持 30 只股票':'A watchlist can hold up to 30 stocks.',
+  '自选股票代码不能重复':'Each ticker must appear only once.',
+  '请至少选择一只股票':'Choose at least one stock.',
+  '区间内没有行情数据':'No daily bars in this date range.',
   '系统加密不可用，未保存桌面版接口设置。原配置未变。':'System encryption is unavailable. Your previous settings are unchanged.',
   '无法解密桌面版接口设置。请使用保存时的系统账户重试。原配置未变。':'Unable to decrypt settings. Retry with the original Windows account. Your settings are unchanged.',
   '仓位须大于 0':'Position size must be greater than 0.',
