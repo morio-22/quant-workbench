@@ -2,7 +2,7 @@ name: Windows desktop checks
 
 on:
   push:
-    branches: [main, desktop-windows, access-and-archives, fix-avatar-menu, indigo-workspace, signal-review, market-colors]
+    branches: [main, desktop-windows, access-and-archives, fix-avatar-menu, indigo-workspace, signal-review, market-colors, agent-skills]
   workflow_dispatch:
 
 permissions:
@@ -30,6 +30,7 @@ jobs:
       - run: npm run test:settings
       - run: npm run test:language
       - run: npm run test:scan
+      - run: npm run test:skills
       - run: npm run test:desktop
       - run: npm run dist:win
       - name: Install and launch with a clean profile

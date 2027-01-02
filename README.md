@@ -84,6 +84,25 @@ Candles and volume bars use red when the close is above the open, green when it 
 
 ![Backtest showing the benchmark, performance metrics and the exact rules used](docs/images/backtest.png)
 
+## Agent Skills
+
+Use **Agent Skills** to turn repeated backtest reviews into named workflows. Each skill runs locally on one completed backtest. It reads the saved daily bars, checks their SHA-256 digest, replays the strategy and benchmark, and compares the results with the original snapshot. A mismatch stops the review. No model key, new data download or change to the original strategy is needed.
+
+| Lab command | Checks |
+|---|---|
+| `/audit` | Verify the snapshot and check that each signal precedes its fill. The initial buy-and-hold entry is scheduled separately. |
+| `/cost` | Include the audit and rerun with twice the commission rate, minimum fee and slippage. Stamp duty stays fixed. |
+| `/periods` | Include the audit and run the first and second halves separately. Each window starts with the original cash, no holdings and fresh indicators. |
+| `/check` | Run all of the above against the same snapshot. |
+
+After a successful backtest, ask *Is this strategy robust?* in the Research Lab or enter `/check`. Commands and supported review phrases are routed locally before any model call. If the run is unclear, select a completed backtest in the skill library. You can also start there or select **Run checks** from a backtest.
+
+Choose **New skill** to combine the audit with optional cost and period checks. Set a cost multiplier (1.5×, 2×, 3× or 4×), a chronological split (50/50, 60/40 or 70/30 by bar count) and a name. For example, call a skill named *Weekly review* with `/Weekly review`. The workflow uses a fixed set of tools. It cannot run user code or submit orders.
+
+**Run after each backtest** is off by default. Select one skill to run automatically after future successful backtests for this profile and price source. Editing that skill updates future checks. Existing reports keep their original skill version and parameters. Open a report to compare results, return to the original backtest or export the evidence as JSON. The report omits raw bars. For a separate offline replay, keep the original backtest snapshot as well.
+
+Period comparisons are in-sample diagnostics. The windows can differ in length and lose trading days to indicator warm-up. A successful replay only establishes consistency with the saved calculation. It does not validate the data provider, prove the absence of look-ahead bias or establish future performance.
+
 ## Scan a watchlist
 
 1. Save or backtest a strategy in the Research Lab. Select **Scan watchlist** on a completed backtest, open **Signal scan** in the sidebar, or type *Scan my watchlist*. The text command opens the setup page without fetching prices.
@@ -159,6 +178,7 @@ npm run test:browser
 npm run test:settings
 npm run test:language
 npm run test:scan
+npm run test:skills
 ```
 
 The browser checks exercise registration, sign-in, consent, isolation, failed checksums, local import, the research flow, API settings, language switching and version comparison. The download test uses a synthetic SQLite stream. No live private archive URL was tested. Provider tests use local fixtures and simulated responses. Live model and Tushare credentials have not been verified.

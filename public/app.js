@@ -4,6 +4,7 @@ import {settingsBody,bindSettings} from './settings.js'
 import {modeNames,agentNames,datesFor,quickPreview,market,universe,marketDetail,reportView,chartSpec,qualityDialog} from './research.js'
 import {E,$,icon,btn,ib,names,stock,ideas,loading,flag,logs,titleOf} from './ui.js'
 import {createScanner,scanIntent} from './scan.js'
+import {mountSkills} from './skills.js'
 import {openFinder} from './finder.js'
 import {mountChart} from './charts.js'
 import {pages,shell,home,lab,table,chat,editor} from './workspace.js'
@@ -116,6 +117,7 @@ async function fetchRun(id){
  return s.cache.get(id)
 }
 function preset(v){
+ s.reviewRunId=v?.result?v.id:null
  const {studyId,symbol='600519',start,end,version,strategy}={...datesFor(s),...v}
  s.analysis=null;s.expanded=false
  s.draft={mode:s.mode,studyId,symbol,start,end,version,strategy:structuredClone(strategy||s.data.defaults)}
@@ -205,6 +207,9 @@ async function render(unsent='',marketRange){
        $('#performance').replaceChildren()
        graph('performance',{type:'nav',lines:both(r),format:'percent',compact:true})
      }else if(s.mode!=='real')await preview()
+   }else if(s.page==='skills'){
+     paint('<div id="skills-panel"></div>')
+     await mountSkills($('#skills-panel'),s,id,t,{api,go,refresh,download,toast})
    }else if(s.page==='scan'){
      paint('<div id="scan-panel"></div>')
      scanner.mount()
@@ -305,17 +310,21 @@ async function run(prompt){
  readEditor()
  const fromHome=s.page==='home'
  if(fromHome){newStudy();history.pushState(null,'','#lab');s.page='lab'}
- const previous=s.messages.map(({role,content})=>({role,content})).filter(x=>x.content)
+ const previous=s.messages.filter(m=>!m.skillOnly).map(({role,content})=>({role,content})).filter(x=>x.content)
  const payload=structuredClone(s.draft)
  payload.planner=s.planner
  payload.assumptions=Object.fromEntries(['capital','commission','minFee','slip','stamp','position'].map(k=>[k,payload.strategy[k]]))
  if(prompt){
+   const candidates=good().filter(r=>r.studyId===payload.studyId&&r.version===payload.version&&r.symbol===payload.symbol&&r.start===payload.start&&r.end===payload.end)
+   const matched=s.reviewRunId?candidates.find(x=>x.id===s.reviewRunId):candidates.length===1?candidates[0]:null
+   if(!s.dirty&&!s.analysis&&payload.studyId&&matched)payload.skillRunId=matched.id
    if(!payload.strategy.buy&&!payload.strategy.sell)payload.strategy=null
    Object.assign(payload,{prompt,history:previous})
  }
  s.busy=true
  const reply={role:'assistant',content:'',logs:[]}
- s.messages.push({role:'user',content:prompt||tr('按编辑器中的规则运行回测','Backtest the rules in the editor')},reply)
+ const question={role:'user',content:prompt||tr('按编辑器中的规则运行回测','Backtest the rules in the editor')}
+ s.messages.push(question,reply)
  await render()
  const draw=()=>{
    const progress=$('#running span')
@@ -334,6 +343,7 @@ async function run(prompt){
      const lines=(pending+value).split('\n');pending=lines.pop()
      for(const line of lines){
        const event=JSON.parse(line)
+       if(event.type==='skillProgress'){reply.skillStage=event.stage;continue}
        if(event.type==='progress'){reply.logs.push(event);continue}
        if(event.type==='version'){
          s.analysis=null
@@ -345,12 +355,22 @@ async function run(prompt){
          continue
        }
        ended=true
-       if(event.type==='analysis'){
+       reply.skillStage=null
+       if(['skillPicker','skill','skillError'].includes(event.type))question.skillOnly=reply.skillOnly=true
+       if(event.type==='skillPicker'){
+         reply.skillPicker=event;reply.logs=null
+       }else if(event.type==='skill'){
+         reply.skillReport=event.report;reply.logs=null
+       }else if(event.type==='skillError'){
+         reply.error=event.error;reply.logs=null
+       }else if(event.type==='analysis'){
          const x=event.analysis;s.cache.set(x.id,x)
          applyReport(x);reply.content=x.message;reply.analysis=x
        }else if(event.type==='result'){
          const r=event.run;s.cache.set(r.id,r);s.last=r.id;s.feature=r.id
+         s.reviewRunId=r.id
          reply.content=r.agentMessage||'已按编辑器中的规则运行。';reply.run=r
+         reply.skillReport=event.report;reply.error=event.skillError
        }else if(event.type==='error'){
          reply.error=event.error;s.last=event.run?.id
        }else{
@@ -444,6 +464,9 @@ async function act(el){
   case 'new':newStudy();go('lab');break
   case 'watch':await scanner.addFromMarket(el);break
   case 'scan-version':scanner.review(s.data.runs.find(v=>v.id===id));break
+  case 'skill-picker':go('skills//'+(id||''));break
+  case 'skill-report':go('skills/'+id);break
+  case 'skill-review':go('skills/'+id+'/check');break
   case 'market':s.inspect=id||s.quickSymbol;go('market');break
   case 'inspect':s.inspect=id;await inspect();break
   case 'interval':{

@@ -1,9 +1,10 @@
 import {chartColors} from './charts.js'
+import {skillMessage} from './skills.js'
 import {tr,english,translate,onLanguageChange} from './i18n.js'
 import {modeNames,agentNames,caveat,recentReports,noRuns,evidence} from './research.js'
 import {E,icon,loading,btn,ib,link,stock,titleOf,badge,mini,ver,fmtTime,tone,pct,runName,kpis,logs,empty,flag,picker,ranges,legend,samples,composer} from './ui.js'
 
-const navigation=()=>({home:[tr('总览','Overview'),'LayoutDashboard'],lab:[tr('研究实验室','Research Lab'),'FlaskConical'],market:[tr('行情中心','Market Data'),'Database'],scan:[tr('信号扫描','Signal scan'),'ScanLine'],detail:[tr('回测详情','Backtest Details'),'ChartCandlestick'],compare:[tr('策略对比','Strategy Comparison'),'GitCompareArrows']})
+const navigation=()=>({home:[tr('总览','Overview'),'LayoutDashboard'],lab:[tr('研究实验室','Research Lab'),'FlaskConical'],skills:[tr('Agent 技能','Agent Skills'),'Blocks'],market:[tr('行情中心','Market Data'),'Database'],scan:[tr('信号扫描','Signal scan'),'ScanLine'],detail:[tr('回测详情','Backtest Details'),'ChartCandlestick'],compare:[tr('策略对比','Strategy Comparison'),'GitCompareArrows']})
 export let pages=navigation()
 onLanguageChange(()=>{pages=navigation()})
 export const newBtn=()=>btn('new',tr('新建研究','New study'),'Plus','primary')
@@ -91,7 +92,7 @@ export function chat(s){
  return `<div class="bar"><div class="flex"><div class="aiicon">${icon('Sparkles',17)}</div><h2>${tr('研究 Agent','Research Agent')}</h2></div><span class="subtle">${agentNames[s.planner]}</span></div>
  <div class="chatbody" aria-live="polite">
  ${!messages.length?`<div class="welcome"><div class="aiicon">${icon('Sparkles',25)}</div><h2>${draft.studyId?tr('继续研究这条策略','Continue with this strategy'):tr('你想研究什么？','What would you like to explore?')}</h2><p>${draft.studyId?tr('告诉我你想改的参数。修改会保存为新版本，原有结果仍可查看。','Tell me which parameters to change. I’ll save a new version and keep the previous results available.'):tr('我会先检查日线，再按你的问题计算指标、解释依据。你也可以指定买卖条件，生成可编辑的回测规则。','I’ll check the daily bars, calculate the relevant metrics and explain the results. You can also give me entry and exit conditions to create editable backtest rules.')}</p>${draft.studyId?btn('prefill',tr('对比最近两个版本','Compare the last two versions'),'GitCompareArrows'):`<div class="exampletitle">${tr('研究问题','Try a question')}</div>`+samples()}</div>`:''}
- ${messages.map(m=>m.role==='user'?`<div class="user-msg">${E(m.content)}</div>`:`<div class="ai-msg"><div class="aiicon">${icon('Sparkles',15)}</div><div>${m.content?'<p>'+E(translate(m.content))+'</p>':''}${m.logs?logs(m.logs,true):''}${m.error?flag(m.error,'error'):''}${m.analysis?link('report',tr('查看研究报告','View research report'),'data-id="'+m.analysis.id+'"'):''}${m.run?response(m.run):''}${m.proposal?proposal(m.proposal):m.compare?btn('compare',tr('前往策略对比','Compare strategies'),'GitCompareArrows'):''}</div></div>`).join('')}
+ ${messages.map(m=>m.role==='user'?`<div class="user-msg">${E(m.content)}</div>`:`<div class="ai-msg"><div class="aiicon">${icon('Sparkles',15)}</div><div>${m.content?'<p>'+E(translate(m.content))+'</p>':''}${m.logs?logs(m.logs,true):''}${m.error?flag(m.error,'error'):''}${m.analysis?link('report',tr('查看研究报告','View research report'),'data-id="'+m.analysis.id+'"'):''}${m.run?response(m.run):''}${skillMessage(m)}${m.proposal?proposal(m.proposal):m.compare?btn('compare',tr('前往策略对比','Compare strategies'),'GitCompareArrows'):''}</div></div>`).join('')}
  </div><div class="chatbottom">${composer()}</div>`
 }
 function response(r){
@@ -99,7 +100,7 @@ function response(r){
  const diff=m.returnPct-b.returnPct
  return `<div class="response"><div class="flex"><b>${tr('回测完成','Backtest complete')}</b>${ver(r.version)}<small>${r.result.series.length}${tr(' 个交易日',' trading days')}</small></div>
  <p>${tr('策略累计收益','Strategy return')} <b class="${tone(m.returnPct)}">${pct(m.returnPct,true)}</b>${tr('，买入持有 ',', buy and hold ')}${pct(b.returnPct,true)}${tr('。策略收益'+(diff>=0?'高于':'低于')+'基准 '+Math.abs(diff).toFixed(2)+' 个百分点，净值最大回撤 '+pct(m.maxDrawdown)+'，共 '+m.tradeCount+' 笔成交。','. The strategy '+(diff>0?'beat the benchmark by '+diff.toFixed(2)+' percentage points':diff<0?'trailed the benchmark by '+Math.abs(diff).toFixed(2)+' percentage points':'matched the benchmark')+'. Maximum equity drawdown was '+pct(m.maxDrawdown)+' across '+m.tradeCount+(m.tradeCount===1?' trade.':' trades.'))}</p>${m.tradeCount===0?`<p>${tr('未成交。请核对指标窗口、触发条件与可用资金，并查看数据与日志。','No trades were filled. Check the indicator windows, triggers and available capital in Data &amp; Logs.')}</p>`:''}
- <div class="scan-actions">${link('result',tr('查看回测详情','View backtest'),'data-id="'+r.id+'"')}${link('scan-version',tr('扫描自选股','Scan watchlist'),'data-id="'+r.id+'"')}</div></div>`
+ <div class="scan-actions">${link('result',tr('查看回测详情','View backtest'),'data-id="'+r.id+'"')}${link('skill-review',tr('回测体检','Run checks'),'data-id="'+r.id+'"')}${link('scan-version',tr('扫描自选股','Scan watchlist'),'data-id="'+r.id+'"')}</div></div>`
 }
 export function lab(s){
  return `<div class="heading"><h1>${tr('研究实验室','Research Lab')}</h1>${btn('new',tr('新建研究','New study'),'Plus')}</div>

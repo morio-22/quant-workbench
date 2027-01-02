@@ -40,6 +40,17 @@ export function symbolQuery(q){
 }
 
 const messages={
+  '技能名称限 1–24 个文字、数字、空格、短横线或下划线。':'Use 1–24 letters, numbers, spaces, hyphens or underscores. Start with a letter or number.',
+  '技能版本已变更，请刷新后重试。':'The skill has changed. Reload before editing it again.',
+  '当前数据源最多保存 30 个自定义技能。':'This price source already has 30 custom skills.',
+  '这个技能名称已被使用。':'This skill name is already in use.',
+  '请选择支持的检查步骤。':'Choose supported review steps.',
+  '不支持的技能参数。':'Unsupported skill parameters.',
+  '请选择支持的成本倍数与分段比例。':'Choose a supported cost multiplier and split.',
+  '找不到这个技能。':'Skill not found.',
+  '找不到当前来源下的技能报告。':'No matching skill report for this price source.',
+  '请选择已完成的回测。':'Choose a completed backtest.',
+  '日线数据与快照中的 SHA-256 摘要不符':'Daily bars do not match the SHA-256 digest in the snapshot.',
  '已按编辑器中的规则运行。':'Ran the rules as entered in the editor.',
  '已载入建议，核对后可运行并另存版本。':'Changes loaded. Review them before running a new version.',
  '模型未返回可执行的策略':'The model did not return an executable strategy.',
@@ -125,6 +136,7 @@ function strategyText(text){
 export function translate(text){
   if(!english()||typeof text!=='string'||!/[一-龥]/.test(text))return text
   if(Object.hasOwn(messages,text))return messages[text]
+  if(text.startsWith('复算不一致，检查 '))return 'Replay mismatch. Check the saved result, strategy parameters and engine version.'
   const report=reportEnglish(text)
   if(report!==text)return report
   const msg=feedbackEnglish(text)

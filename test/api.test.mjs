@@ -217,3 +217,97 @@ test('模型规划与行情来源独立。用户问题经过三轮工具决策�
  const {verifyAnalysis}=await import('../server/research.mjs')
  assert.equal(verifyAnalysis(saved).quality.valid,saved.bars.length)
 })
+
+test('Agent Skills replay exactly one saved run, including via chat, without writing another version',async t=>{
+ const api=await client(t), state=()=>api('state?mode=demo')
+ const first=(await api('run',{...selection,prompt})).at(-1).run
+ const input={...selection,studyId:first.studyId,version:1,strategy:first.strategy,skillRunId:first.id}
+ const ask=async prompt=>(await api('run',{...input,prompt,planner:'model'})).at(-1)
+ const reply=await ask('帮我检查一下这条策略稳不稳定')
+ assert.equal(reply.type,'skill')
+ const r=reply.report
+ assert.equal(r.skill.id,'check')
+ assert.equal(r.hash,first.hash)
+ assert.equal(r.runId,first.id)
+ assert.equal(r.trigger,'chat')
+ assert.deepEqual(r.results.audit.baseline.metrics,first.result.metrics)
+ assert.equal(r.results.cost.assumptions.commission,first.strategy.commission*2)
+ assert.deepEqual(r.logs.map(x=>x.stage),['replay','audit','cost','periods'])
+ assert.ok(!Object.hasOwn(r,'bars'))
+ assert.equal((await ask('What happens if trading costs double?')).report.skill.id,'cost')
+ assert.equal((await ask('/audit')).report.skill.id,'audit')
+ assert.equal((await ask('分段复测')).report.skill.id,'periods')
+ assert.deepEqual(await api('skills/report/'+r.id+'?mode=demo'),r)
+ assert.equal((await state()).skills.recent.length,4)
+ assert.equal((await state()).runs.length,1)
+ assert.equal((await state()).versions.length,1)
+ assert.deepEqual(await api('run/'+first.id+'?mode=demo'),first)
+})
+
+test('Skill invocation never guesses a run for drafts, incompatible scopes or unknown commands',async t=>{
+ const api=await client(t)
+ const first=(await api('run',{...selection,prompt})).at(-1).run
+ const check=async info=>(await api('run',{...selection,prompt:'/check',skillRunId:first.id,...info})).at(-1)
+ for(const info of [{skillRunId:null},{symbol:'000001'},{end:'2025-05-30'},{version:4},
+  {studyId:'wrong-study'},{prompt:'/not-a-skill'},{prompt:'给000001做回测体检'},
+  {prompt:'给平安银行做回测体检'},{prompt:'只检查V2回测体检'},{prompt:'只复核今年的回测体检'},
+  {prompt:'只把佣金翻倍'},{prompt:'只把滑点翻倍'},{prompt:'只看第一季度回测体检'},
+  {strategy:{...first.strategy,slip:0.4}},{skillRunId:'run-unknown'}]){
+   assert.equal((await check(info)).type,'skillPicker')
+ }
+ assert.equal((await api('state?mode=demo')).skills.recent.length,0)
+ assert.equal((await api('state?mode=demo')).runs.length,1)
+})
+
+test('A private Skill has bounded options, revisions and an opt-in trigger scoped to the source',async t=>{
+ const api=await client(t), mode='demo'
+ const save=opts=>api('skills/save',{mode,name:'周末复盘',checks:['cost','periods'],options:{multiplier:3,split:70},...opts})
+ const v1=await save()
+ assert.equal(v1.version,1)
+ assert.ok((await save({checks:['eval']})).error)
+ assert.ok((await save({options:{split:66}})).error)
+ assert.ok((await save({options:{code:'alert(1)'}})).error)
+ assert.ok((await save({name:'check'})).error)
+ assert.ok((await save({name:'周末复盘'})).error)
+ const baseline=(await api('run',{...selection,prompt})).at(-1)
+ assert.equal(baseline.report,undefined)
+ assert.ok((await api('skills/auto',{mode:'real',skillId:v1.id})).error)
+ assert.equal((await api('skills/auto',{mode,skillId:v1.id})).auto,v1.id)
+ const events=await api('run',{...selection,prompt})
+ const {run,report}=events.at(-1)
+ assert.equal(events.at(-1).type,'result')
+ assert.equal(report.trigger,'auto')
+ assert.equal(report.runId,run.id)
+ assert.equal(report.results.cost.assumptions.slip,run.strategy.slip*3)
+ assert.equal(report.results.periods.first.bars,Math.floor(run.bars.length*.7))
+ const v2=await save({id:v1.id,version:1,checks:['cost'],options:{multiplier:1.5}})
+ assert.equal(v2.version,2)
+ assert.ok((await save({id:v1.id,version:1})).error)
+ const chat=(await api('run',{...selection,skillRunId:run.id,prompt:'/周末复盘'})).at(-1)
+ assert.equal(chat.report.skill.version,2)
+ assert.equal(chat.report.results.periods,undefined)
+ assert.equal(chat.report.results.cost.assumptions.slip,run.strategy.slip*1.5)
+ assert.equal((await api('skills/report/'+report.id+'?mode=demo')).skill.version,1)
+ assert.equal((await api('state?mode=real')).skills.auto,'')
+ assert.equal((await api('state?mode=real')).skills.recent.length,0)
+ assert.equal((await api('skills/auto',{mode,skillId:''})).auto,'')
+ assert.equal((await api('run',{...selection,prompt})).at(-1).report,undefined)
+})
+
+test('Skills accept only server-owned complete backtests and remain private to an account and source',async t=>{
+ const api=await client(t), other=await client(t), mode='demo'
+ const runId=(await api('run',{...selection,prompt})).at(-1).run.id
+ const run=opts=>api('skills/run',{mode,runId,skillId:'check',...opts})
+ const report=await run()
+ assert.equal(report.runId,runId)
+ assert.equal(report.trigger,'manual')
+ assert.ok((await run({skillId:'__proto__'})).error)
+ assert.ok((await run({mode:'archive'})).error)
+ assert.ok((await run({runId:'../account'})).error)
+ assert.ok((await other('skills/run',{mode,runId,skillId:'check'})).error)
+ assert.ok((await other('skills/report/'+report.id+'?mode=demo')).error)
+ assert.ok((await api('skills/report/'+report.id+'?mode=real')).error)
+ const analysis=(await api('run',{...selection,prompt:'分析股价波动情况'})).at(-1).analysis
+ assert.ok((await run({runId:analysis.id})).error)
+ assert.equal((await api('state?mode=demo')).skills.recent.length,1)
+})

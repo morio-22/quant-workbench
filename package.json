@@ -1,6 +1,6 @@
 {
   "name": "quant-research-workbench",
-  "version": "1.7.1",
+  "version": "1.8.0",
   "productName": "QuantLab",
   "description": "A local workspace for historical A-share research and reproducible backtests",
   "author": "morio-22",
@@ -16,6 +16,7 @@
     "test:desktop": "node scripts/desktop-check.mjs",
     "test": "node --test",
     "test:scan": "node scripts/scan-browser-check.mjs",
+    "test:skills": "node scripts/skills-browser-check.mjs",
     "test:access": "node scripts/access-browser-check.mjs",
     "test:browser": "node scripts/browser-check.mjs",
     "test:language": "node scripts/language-browser-check.mjs",

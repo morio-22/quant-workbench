@@ -10,6 +10,7 @@ import {getBars} from './market.mjs';
 import {archiveInfo,searchArchive,archiveBars} from './archive.mjs';
 import {research} from './research.mjs';
 import {scanSignals,validateSymbols} from './scan.mjs';
+import {skillLibrary} from './skills.mjs';
 
 import {settingsStore,hasModel} from './settings.mjs';
 const loadBars=async (scope,env,archivePath)=>scope.mode==='archive'?archiveBars(scope,archivePath):getBars(scope,env);
@@ -57,7 +58,8 @@ function repository(dir){
    const path=join(dir,x.id+'.json');
    writeFileSync(path+'.tmp',JSON.stringify(x),{mode:0o600});renameSync(path+'.tmp',path);
  }
- for(const f of readdirSync(dir).filter(s=>/^(run|version)-[\da-f-]+\.json$/.test(s))){
+ const files=readdirSync(dir);
+ for(const f of files.filter(s=>/^(run|version)-[\da-f-]+\.json$/.test(s))){
    const value=read(f.slice(0,-5));
    if(f.startsWith('run-'))runs.push(summary(value));else versions.push(value);
  }
@@ -85,11 +87,23 @@ function repository(dir){
    try{return validateSymbols(read(id).watchlist,true)}
    catch(e){if(e.code==='ENOENT')return [];throw Error('无法读取自选列表。')}
  }
- return {save,record,versions,runs,get,watchlist};
+ return {save,record,versions,runs,get,watchlist,skills:skillLibrary({read,put,files,get})};
 }
 
 async function execute(db,input,send,env,archivePath){
  const {mode,start,end,prompt,history}=input;
+ const skillStep=entry=>send({type:'skillProgress',...entry});
+ const command=db.skills.chat(input);
+ if(command){
+   if(command.type==='skillPicker')return send(command);
+   try{
+     const report=db.skills.execute(mode,command.skillId,command.runId,'chat',skillStep);
+     send({type:'skill',report});
+   }catch(e){send({type:'skillError',error:e.message})}
+   return;
+ }
+ // Take the opt-in setting before the run. A failed review cannot turn a completed run into a failure.
+ const auto=db.skills.list(mode).auto;
  const planner=input.planner??(mode==='real'?'model':'local');
  const recent=Array.isArray(history)?history.slice(-8).filter(x=>['user','assistant'].includes(x?.role)&&typeof x.content==='string').map(x=>({role:x.role,content:x.content.slice(0,2000)})):[];
  checkMode(mode);
@@ -192,7 +206,13 @@ async function execute(db,input,send,env,archivePath){
    step('buy_and_hold','同一标的、区间、资金与费率计算买入持有基准');
    const hash=hashOf(bars);
    const run={...meta(),status:'done',hash,result,bars,quality:response.quality};
-   db.record(run);send({type:'result',run});
+   db.record(run);
+   let report,skillError;
+   if(auto){
+     try{report=db.skills.execute(mode,auto,id,'auto',skillStep)}
+     catch(e){skillError=e.message}
+   }
+   send({type:'result',run,report,skillError});
  }catch(e){
    const error=e.message||'运行中断';
    step(stage,error,'failed');
@@ -237,7 +257,7 @@ export function createRequestHandler({dataDir=resolve('.local'),secretStore,open
        if(path==='/api/state'){
          const mode=checkMode(url.searchParams.get('mode'));
          const entries=db.runs.filter(r=>r.mode===mode&&!r.seed);
-         return json({mode,defaults:baseline(),watchlist:db.watchlist(mode),runs:entries.filter(r=>r.kind!=='analysis'),
+         return json({mode,defaults:baseline(),skills:db.skills.list(mode),watchlist:db.watchlist(mode),runs:entries.filter(r=>r.kind!=='analysis'),
            analyses:entries.filter(r=>r.kind==='analysis'),versions:db.versions.filter(r=>r.mode===mode&&!r.seed),
            archive:archiveInfo(archivePath),config:settings.config()});
        }
@@ -251,6 +271,7 @@ export function createRequestHandler({dataDir=resolve('.local'),secretStore,open
          const result=await loadBars({mode,symbol,start,end},undefined,archivePath);
          return json({...result,mode,symbol,start,end,hash:hashOf(result.bars)});
        }
+       if(path.startsWith('/api/skills/report/'))return json(db.skills.report(path.slice('/api/skills/report/'.length),checkMode(url.searchParams.get('mode'))));
        if(path.startsWith('/api/run/'))return json(db.get(path.slice(9),checkMode(url.searchParams.get('mode'))));
        const file=path==='/'?'index.html':path.slice(1);
        if(/^[a-zA-Z0-9_-]+\.(js|html|css|svg)$/.test(file)){
@@ -260,6 +281,12 @@ export function createRequestHandler({dataDir=resolve('.local'),secretStore,open
      }else if(req.method==='POST'){
        const input=await body(req);
        if(path==='/api/settings')return json(await settings.handle(input));
+       if(path.startsWith('/api/skills/')){
+         const mode=checkMode(input.mode);
+         if(path==='/api/skills/save')return json(db.skills.save(input));
+         if(path==='/api/skills/auto')return json(db.skills.auto(input));
+         if(path==='/api/skills/run')return json(db.skills.execute(mode,input.skillId,input.runId));
+       }
        if(path==='/api/validate')return json({strategy:checked(input.strategy)});
        if(path==='/api/version')return json(db.save(input));
        if(path==='/api/watchlist'){
