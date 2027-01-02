@@ -311,3 +311,134 @@ test('Skills accept only server-owned complete backtests and remain private to a
  assert.ok((await run({runId:analysis.id})).error)
  assert.equal((await api('state?mode=demo')).skills.recent.length,1)
 })
+
+test('Agent combines the requested checks and applies a frozen rule to a watchlist, with no new strategy or provider',async t=>{
+ const api=await client(t),mode='demo',symbols=['600519','000001','300750']
+ const run=(await api('run',{...selection,prompt})).at(-1).run
+ await api('watchlist',{mode,symbols})
+ const transcript=[]
+ t.mock.method(globalThis,'fetch',async url=>{transcript.push(url);throw Error('No external tools')})
+ const ask=text=>api('run',{...selection,planner:'local',skillRunId:run.id,strategy:run.strategy,prompt:text})
+ const events=await ask('帮我看看换到自选股还能用吗，交易成本提高到3倍，再把前后两段按60/40比较。')
+ const reply=events.at(-1)
+ assert.equal(reply.type,'skill')
+ const r=reply.report
+ assert.equal(r.skill.id,'agent')
+ assert.equal(r.plan.planner,'local')
+ assert.deepEqual(r.skill.checks,['cost','periods','basket'])
+ assert.deepEqual(r.skill.options,{multiplier:3,split:60})
+ assert.equal(r.results.cost.assumptions.slip,run.strategy.slip*3)
+ assert.equal(r.results.periods.first.bars,Math.floor(run.bars.length*.6))
+ assert.deepEqual(r.results.basket.rows.map(row=>row.symbol),symbols)
+ assert.equal(r.results.basket.rows[0].hash,run.hash)
+ assert.equal(r.results.basket.rows[0].metrics.returnPct,run.result.metrics.returnPct)
+ assert.ok(events.some(e=>e.type==='skillProgress'&&e.completed===symbols.length))
+ assert.deepEqual(r.logs.map(x=>x.stage),['plan','replay','audit','cost','periods','basket'])
+ assert.deepEqual(await api('skills/report/'+r.id+'?mode=demo'),r)
+ assert.equal((await api('state?mode=demo')).versions.length,1)
+ assert.equal((await api('state?mode=demo')).runs.length,1)
+ assert.deepEqual((await ask('/agent 只检查自选股')).at(-1).report.skill.checks,['basket'])
+ assert.equal((await ask('/agent 看行业和财报')).at(-1).type,'skillError')
+ assert.deepEqual(transcript,[])
+})
+
+test('Plan preview is account bound, immutable and single use, with fresh confirmation after watchlist edits',async t=>{
+ const api=await client(t),other=await client(t),mode='demo'
+ const runId=(await api('run',{...selection,prompt})).at(-1).run.id
+ const preview=text=>api('skills/plan',{mode,planner:'local',runId,prompt:text})
+ const run=async (p,extra={})=>(await api('run',{mode,missionId:p.id,...extra})).at(-1)
+ assert.ok((await preview('在我的自选股上复测')).error)
+ await api('watchlist',{mode,symbols:['000001']})
+ const p=await preview('在我的自选股上复测')
+ assert.deepEqual(p.skill.checks,['basket'])
+ assert.deepEqual(p.symbols,['000001'])
+ assert.equal((await api('state?mode=demo')).skills.recent.length,0)
+ assert.equal((await other('run',{mode,missionId:p.id})).at(-1).type,'skillError')
+ assert.equal((await run(p,{mode:'archive'})).type,'skillError')
+ await api('watchlist',{mode,symbols:['600036']})
+ assert.equal((await run(p)).type,'skillError')
+ const q=await preview('对比前后半段')
+ assert.deepEqual(q.skill.checks,['periods'])
+ assert.deepEqual(q.symbols,[])
+ const done=await run(q,{symbols:['600036'],skill:{checks:['basket']}})
+ assert.equal(done.type,'skill')
+ assert.deepEqual(done.report.skill.checks,['periods'])
+ assert.equal((await run(q)).type,'skillError')
+ assert.equal((await api('state?mode=demo')).skills.recent.length,1)
+ assert.ok((await preview('把交易成本提高到8倍')).error)
+ assert.ok((await preview('按80/20分段')).error)
+ for(const text of ['自主研究平安银行这条策略','自主研究上一版','自主研究 2025 年的表现','成本提高 30%','成本降低一半','不要做任何检查','看一看我的行业分布']){
+   assert.ok((await preview(text)).error,text)
+ }
+ assert.deepEqual((await preview('只看成本，不看自选股')).skill.checks,['cost'])
+ assert.deepEqual((await preview('Review costs without watchlist')).skill.checks,['cost'])
+ assert.equal((await preview('交易成本提高 50%')).skill.options.multiplier,1.5)
+ assert.deepEqual((await preview('只对比前后两段，不要检查成本')).skill.checks,['periods'])
+ assert.deepEqual((await preview('Review across stocks excluding costs')).skill.checks,['basket'])
+ assert.deepEqual((await preview('只核查成交时序')).skill.checks,[])
+ assert.deepEqual((await preview('成本提高到两倍，对比前后两段')).skill.checks,['cost','periods'])
+})
+
+test('Adaptive planning accounts for no fills and short windows and keeps optional model output bounded',async t=>{
+ const api=await client(t),mode='demo'
+ const run=(await api('run',{...selection,prompt})).at(-1).run
+ const no=(await api('run',{...selection,end:'2024-01-19',strategy:{...run.strategy,buy:'close < 0'}})).at(-1).run
+ const preview=(r,planner='local',text='自主研究这条策略')=>api('skills/plan',{mode,planner,runId:r.id,prompt:text})
+ const limited=await preview(no)
+ assert.deepEqual(limited.skill.checks,[])
+ assert.ok(limited.skipped.some(x=>x.reason==='no_trades'))
+ assert.ok(limited.skipped.some(x=>x.reason==='warmup'))
+ const base=await preview(run)
+ assert.deepEqual(base.skill.checks,['cost','periods'])
+ await api('watchlist',{mode,symbols:['600036']})
+ assert.deepEqual((await preview(run)).skill.checks,['cost','periods','basket'])
+ assert.equal((await api('settings',{kind:'model',action:'save',key:'private-model-key',baseUrl:'https://model.invalid/v1',model:'fixture'})).ok,true)
+ let output={skills:['periods']}
+ const payloads=[]
+ t.mock.method(globalThis,'fetch',async(url,init)=>{
+   payloads.push(JSON.parse(init.body))
+   return Response.json({choices:[{message:{content:JSON.stringify(output)}}]})
+ })
+ const pick=await preview(run,'model')
+ assert.equal(pick.planner,'model')
+ assert.deepEqual(pick.skill.checks,['periods'])
+ assert.doesNotMatch(JSON.stringify(payloads),/600036|600519|private-model-key|CROSSUP|run-|2024-01-01/)
+ for(const bad of [{skills:['order']},{skills:['cost','cost']},{skills:['periods'],strategy:{}},{skills:['basket'],returns:999}]){
+   output=bad
+   assert.ok((await preview(run,'model')).error)
+ }
+ output={skills:['periods']}
+ assert.ok((await preview(run,'model','只检查成本')).error)
+ assert.equal((await api('state?mode=demo')).skills.recent.length,0)
+})
+
+test('Online basket waits for affirmative consent to the exact plan, then fetches only the other stock',async t=>{
+ const api=await client(t),mode='real'
+ const setup=await api('settings',{kind:'market',action:'save',key:'offline-test-token'})
+ assert.ok(setup.ok)
+ const base=(await api('run',{...selection,prompt})).at(-1).run
+ const requests=[]
+ t.mock.method(globalThis,'fetch',async(url,init)=>{
+   const {api_name,fields,params}=JSON.parse(init.body)
+   requests.push([api_name,params.ts_code])
+   const items=base.bars.map(b=>api_name==='daily'?[params.ts_code,b.date.replaceAll('-',''),b.open,b.high,b.low,b.close,b.volume/100]:[params.ts_code,b.date.replaceAll('-',''),b.high*2,b.low/2])
+   return Response.json({code:0,data:{fields:fields.split(','),items}})
+ })
+ const input={...selection,mode,strategy:base.strategy}
+ const run=(await api('run',input)).at(-1).run
+ assert.equal(run.status,'done')
+ requests.length=0
+ await api('watchlist',{mode,symbols:['600519','000001']})
+ const result=(await api('run',{...input,planner:'local',skillRunId:run.id,prompt:'/agent 复测自选股'})).at(-1)
+ assert.equal(result.type,'skillPlan')
+ assert.equal(result.plan.externalCount,1)
+ const launch=async confirmOnline=>(await api('run',{mode,missionId:result.plan.id,confirmOnline})).at(-1)
+ assert.equal((await launch('yes')).type,'skillError')
+ assert.equal((await launch(false)).type,'skillError')
+ assert.deepEqual(requests,[])
+ const ok=await launch(true)
+ assert.equal(ok.type,'skill')
+ assert.equal(ok.report.results.basket.comparable,2)
+ assert.equal((await launch(true)).type,'skillError')
+ assert.deepEqual(requests,[['daily','000001.SZ'],['stk_limit','000001.SZ']])
+})

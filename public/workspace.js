@@ -100,7 +100,7 @@ function response(r){
  const diff=m.returnPct-b.returnPct
  return `<div class="response"><div class="flex"><b>${tr('回测完成','Backtest complete')}</b>${ver(r.version)}<small>${r.result.series.length}${tr(' 个交易日',' trading days')}</small></div>
  <p>${tr('策略累计收益','Strategy return')} <b class="${tone(m.returnPct)}">${pct(m.returnPct,true)}</b>${tr('，买入持有 ',', buy and hold ')}${pct(b.returnPct,true)}${tr('。策略收益'+(diff>=0?'高于':'低于')+'基准 '+Math.abs(diff).toFixed(2)+' 个百分点，净值最大回撤 '+pct(m.maxDrawdown)+'，共 '+m.tradeCount+' 笔成交。','. The strategy '+(diff>0?'beat the benchmark by '+diff.toFixed(2)+' percentage points':diff<0?'trailed the benchmark by '+Math.abs(diff).toFixed(2)+' percentage points':'matched the benchmark')+'. Maximum equity drawdown was '+pct(m.maxDrawdown)+' across '+m.tradeCount+(m.tradeCount===1?' trade.':' trades.'))}</p>${m.tradeCount===0?`<p>${tr('未成交。请核对指标窗口、触发条件与可用资金，并查看数据与日志。','No trades were filled. Check the indicator windows, triggers and available capital in Data &amp; Logs.')}</p>`:''}
- <div class="scan-actions">${link('result',tr('查看回测详情','View backtest'),'data-id="'+r.id+'"')}${link('skill-review',tr('回测体检','Run checks'),'data-id="'+r.id+'"')}${link('scan-version',tr('扫描自选股','Scan watchlist'),'data-id="'+r.id+'"')}</div></div>`
+ <div class="scan-actions">${link('result',tr('查看回测详情','View backtest'),'data-id="'+r.id+'"')}${link('agent-review',tr('自主研究','Plan research'),'data-id="'+r.id+'"')}${link('skill-review',tr('回测体检','Run checks'),'data-id="'+r.id+'"')}${link('scan-version',tr('扫描自选股','Scan watchlist'),'data-id="'+r.id+'"')}</div></div>`
 }
 export function lab(s){
  return `<div class="heading"><h1>${tr('研究实验室','Research Lab')}</h1>${btn('new',tr('新建研究','New study'),'Plus')}</div>

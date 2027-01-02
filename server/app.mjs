@@ -87,16 +87,28 @@ function repository(dir){
    try{return validateSymbols(read(id).watchlist,true)}
    catch(e){if(e.code==='ENOENT')return [];throw Error('无法读取自选列表。')}
  }
- return {save,record,versions,runs,get,watchlist,skills:skillLibrary({read,put,files,get})};
+ return {save,record,versions,runs,get,watchlist,skills:skillLibrary({read,put,files,get,watchlist})};
 }
 
 async function execute(db,input,send,env,archivePath){
  const {mode,start,end,prompt,history}=input;
  const skillStep=entry=>send({type:'skillProgress',...entry});
- const command=db.skills.chat(input);
- if(command){
-   if(command.type==='skillPicker')return send(command);
+ const command=input.missionId?null:db.skills.chat(input);
+ if(command||input.missionId){
+   if(command?.type==='skillPicker')return send(command);
    try{
+     if(input.missionId||command.skillId==='agent'){
+       let missionId=input.missionId;
+       if(!missionId){
+         skillStep({stage:'plan'});
+         const plan=await db.skills.prepare({mode,runId:command.runId,prompt,planner:input.planner},env,'chat');
+         if(plan.externalCount)return send({type:'skillPlan',plan});
+         missionId=plan.id;
+       }
+       const report=await db.skills.launch({mode,missionId,confirmOnline:input.confirmOnline},
+         q=>loadBars(q,env,archivePath),skillStep);
+       return send({type:'skill',report});
+     }
      const report=db.skills.execute(mode,command.skillId,command.runId,'chat',skillStep);
      send({type:'skill',report});
    }catch(e){send({type:'skillError',error:e.message})}
@@ -283,6 +295,7 @@ export function createRequestHandler({dataDir=resolve('.local'),secretStore,open
        if(path==='/api/settings')return json(await settings.handle(input));
        if(path.startsWith('/api/skills/')){
          const mode=checkMode(input.mode);
+         if(path==='/api/skills/plan')return json(await db.skills.prepare(input,settings.env()));
          if(path==='/api/skills/save')return json(db.skills.save(input));
          if(path==='/api/skills/auto')return json(db.skills.auto(input));
          if(path==='/api/skills/run')return json(db.skills.execute(mode,input.skillId,input.runId));

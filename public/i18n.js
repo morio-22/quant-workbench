@@ -40,6 +40,20 @@ export function symbolQuery(q){
 }
 
 const messages={
+  '研究任务限 600 字。':'Research questions are limited to 600 characters.',
+  '当前仅支持日线和自选股复测，缺少行业、财报或全市场数据。':'This planner only has daily prices and a watchlist. Industry, financial statement and full-market data are unavailable.',
+  '请使用选定回测的原标的、区间和规则。修改策略请回到研究实验室。':'Use the selected ticker, dates and rules. Edit strategies in the Research Lab.',
+  '成本检查会同时调整佣金、最低佣金与滑点，印花税保持不变。':'Cost stress scales commission, minimum fees and slippage together, with stamp duty fixed.',
+  '成本倍数支持 1.5、2、3 或 4，分段比例支持 50/50、60/40 或 70/30。':'Use a cost multiple of 1.5, 2, 3 or 4 and a split of 50/50, 60/40 or 70/30.',
+  '请说明想核对交易成本、分段表现还是自选股。':'Specify cost stress, a period comparison or watchlist backtests.',
+  '模型没有返回符合任务范围的技能组合，已停止，未请求其他行情。':'The model proposed an invalid plan. No additional prices were requested.',
+  '请输入研究任务并选择分析方式。':'Enter a task and select a planning mode.',
+  '请先在信号扫描中加入至少一只不同于原标的的自选股。':'Add a different stock to the watchlist under Signal scan first.',
+  '计划已执行、过期或不属于当前来源，请重新规划。':'This plan was used, expired or belongs to a different source. Create a fresh plan.',
+  '请先确认本次在线行情请求。':'Confirm this online price request first.',
+  '原回测记录已变化，请重新规划。':'The original run changed. Create a fresh plan.',
+  '自选股列表已变化，请重新规划。':'The watchlist changed. Create a fresh plan.',
+  '无法核对原始回测的行情快照。':'Unable to verify the price snapshot of the original run.',
   '技能名称限 1–24 个文字、数字、空格、短横线或下划线。':'Use 1–24 letters, numbers, spaces, hyphens or underscores. Start with a letter or number.',
   '技能版本已变更，请刷新后重试。':'The skill has changed. Reload before editing it again.',
   '当前数据源最多保存 30 个自定义技能。':'This price source already has 30 custom skills.',

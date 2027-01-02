@@ -1,12 +1,17 @@
 import {E,btn,link,icon,fmtTime,pct,tone,runName,loading,flag,empty} from './ui.js'
 import {tr,translate} from './i18n.js'
 import {modeNames} from './research.js'
+import {missionSummary,missionEvidence,bindEvidence} from './mission.js'
+
+const agent={id:'agent',version:1,checks:[],options:{}}
 
 const label=skill=>skill.name||({
+  agent:tr('自主研究','Research planner'),
   check:tr('回测体检','Backtest check'),audit:tr('成交审计','Fill audit'),
   cost:tr('成本压力测试','Cost stress test'),periods:tr('分段复测','Period comparison')
 })[skill.id]
 const stageName=key=>({
+  plan:tr('制定研究计划','Plan review'),basket:tr('自选股逐股回测','Watchlist backtests'),
   replay:tr('快照复算','Replay'),audit:tr('成交审计','Fill audit'),
   cost:tr('成本压力测试','Stress costs'),periods:tr('分段复测','Split periods')
 })[key]
@@ -32,12 +37,41 @@ function meaning(r){
     if(a.tradeCount&&b.tradeCount)lines.push(tr(`前段收益 ${pct(a.returnPct,true)}，后段收益 ${pct(b.returnPct,true)}。`,`The first period returned ${pct(a.returnPct,true)} and the second ${pct(b.returnPct,true)}.`))
     else lines.push(tr('至少一段没有成交，分段结果证据不足。','At least one period has no fills. Evidence is limited.'))
   }
+  if(r.results.basket)lines.push(missionSummary(r))
   if(!lines.length)lines.push(tr(`已复算快照，核对了 ${base.tradeCount} 笔策略成交，未发现信号与成交日期倒置。`,`Snapshot replayed. No date-order issues in ${base.tradeCount} strategy fills.`))
   return lines.join(' ')
 }
 
+function progressText(event){
+  return stageName(event.stage)+(event.completed?' · '+event.completed+' / '+event.total:'…')
+}
+function planDescription(p){
+  const explanations={
+    requested:tr('任务中明确要求','Requested in the task'),
+    model:tr('模型根据问题与快照摘要选择','Selected by the model from the task and snapshot summary'),
+    cost:tr(`原策略有 ${p.facts.trades} 笔成交，检查对交易摩擦的敏感性`,`Check sensitivity to trading costs across ${p.facts.trades} fills`),
+    periods:tr(`共 ${p.facts.validBars} 根有效日线，两段都足以预热指标`,`${p.facts.validBars} valid bars cover warm-up in both periods`),
+    basket:tr('自选列表含其他股票，检验同一规则的跨标的表现','Check how the same rules perform on other watchlist stocks'),
+    no_trades:tr('原策略没有成交','No original fills'),zero_cost:tr('原费用与滑点均为零','Zero fees and slippage'),
+    limit:tr('提高成本后超出引擎限制','Costs would exceed engine limits'),
+    warmup:tr('至少一段预热后样本不足','Insufficient bars after warm-up in at least one window'),
+    no_peers:tr('自选列表中没有其他股票','No other watchlist stocks'),
+    not_selected:tr('模型未选用','Not selected by the model')
+  }
+  const {multiplier,split}=p.skill.options
+  const value=k=>k==='cost'?multiplier+'×':k==='periods'?split+' / '+(100-split):p.symbols.length+tr(' 只',' stocks')
+  const rows=p.skill.checks.map(key=>`<li><b>${stageName(key)} · ${value(key)}</b><span>${p.reasons[key]==='requested'?explanations.requested+' · ':''}${explanations[p.reasons[key]==='model'?'model':key]}</span></li>`)
+  return `<div class="mp-overview"><div class="sk-row"><b>${icon('Workflow',16)} ${tr('研究计划','Research plan')}</b><small>${p.planner==='model'?tr('模型规划','Model planner'):tr('本地规划','Local planner')}</small></div>
+    ${note(p.symbol+' · v'+p.version+' · '+p.start+' — '+p.end+' · '+modeNames[p.mode])}
+    <ol><li><b>${tr('快照复算与成交审计','Replay & fill audit')}</b><span>${tr('固定原策略、行情与费用口径','Verify the original rules, prices and costs')}</span></li>${rows.join('')}</ol>
+    ${p.skipped.map(x=>note(tr('跳过','Skipped')+' · '+stageName(x.key)+' · '+explanations[x.reason])).join('')}
+    ${multiplier?note(tr('成本实验只针对原标的，同时放大佣金、最低佣金与滑点，印花税不变。','Cost stress applies to the original ticker only. Commission, minimum fee and slippage scale together. Stamp duty is unchanged.')):''}
+    ${p.symbols.length?note(tr('自选股使用原始参数','Watchlist uses original parameters')+' · '+p.symbols.join(' / ')):''}</div>`
+}
+const consentText=p=>tr(`将向 Tushare 请求 ${p.externalCount} 只股票的日线和涨跌停价，可能消耗接口配额。`,`Request daily bars and limits for ${p.externalCount} stocks from Tushare. This may consume API quota.`)
 export function skillMessage(m){
-  if(m.skillStage)return note(stageName(m.skillStage)+'…')
+  if(m.skillStage)return note(progressText(m.skillStage))
+  if(m.skillPlan)return planDescription(m.skillPlan)+flag(consentText(m.skillPlan))+btn('confirm-plan',tr('确认取数并执行','Confirm requests and run'),'Play','primary','data-id="'+E(m.skillPlan.id)+'"')
   if(m.skillPicker)return note(tr('请选择已完成的回测和技能。草稿不会被自动替换。','Choose a saved backtest and skill. Your draft will stay unchanged.'))+
     link('skill-picker',tr('选择回测与技能','Select backtest and skill'),'data-id="'+E(m.skillPicker.skillId)+'"')
   const r=m.skillReport
@@ -48,14 +82,25 @@ export function skillMessage(m){
 
 function stages(skill){
   const {multiplier,split}=skill.options
-  return ['replay','audit',...skill.checks].map((key,i)=>{
+  return [...(skill.id==='agent'?['plan']:[]),'replay','audit',...skill.checks].map((key,i)=>{
     const suffix=key==='cost'?' · '+multiplier+'×':key==='periods'?' · '+split+' / '+(100-split):''
     return `<span><i>${i+1}</i>${stageName(key)}${suffix}</span>`
   }).join('')
 }
+function planForm(s){
+  const n=s.data.watchlist.length
+  return `<div class="mp-form"><label for="mission-task">${tr('想验证什么？','What should the agent test?')}</label>
+    <textarea id="mission-task" rows="2" maxlength="600">${tr('自主研究这条策略，检查它的薄弱环节。','Investigate weaknesses in this strategy.')}</textarea>
+    <div class="mp-examples">${[tr('综合复核','Full review'),tr('交易成本提高到 3 倍，按 60/40 分段','Stress costs at 3× and split 60/40'),tr('换到自选股还能用吗？','Test on my watchlist')].map(x=>`<button type="button" data-skill="example">${x}</button>`).join('')}</div>
+    <div class="sk-row">${note(tr('自选股','Watchlist')+' · '+n+' / 30')}${link('goto',tr('管理自选股','Manage watchlist'),'data-page="scan"')}</div>
+    ${note(s.planner==='model'?tr('模型将收到任务文字和统计摘要。在线行情另行确认。','The model receives your question and summary statistics. Online price requests require separate confirmation.'):tr('本地规划无需密钥。计划生成后，可核对步骤与取数范围。','Local planning needs no key. Review steps and data access before running.'))}
+    ${action('plan',tr('生成研究计划','Create plan'),'Sparkles','primary')}
+    <div id="mission-preview"></div></div>`
+}
 function library(s,runs,run,skill,book){
-  const {catalog,auto,recent}=book
+  const {auto,recent}=book,catalog=[agent,...book.catalog],planning=skill.id==='agent'
   const text={
+    agent:tr('按任务选择技能，逐股验证同一策略','Choose checks and test across stocks'),
     check:tr('检查交易、成本和不同时段的表现','Review fills, costs and performance over time'),
     cost:tr('调高佣金、最低佣金与滑点后重跑','Raise commissions, minimum fees and slippage'),
     periods:tr('把行情分为两段，分别从空仓开始','Restart with cash in each of two windows'),
@@ -70,22 +115,22 @@ function library(s,runs,run,skill,book){
     ${action('create',tr('新建技能','New skill'),'Plus','primary')}</div>
     <div class="sk-grid"><section class="card sk-stack"><h2>${tr('技能库','Skill library')} <span class="count">${catalog.length}</span></h2>
     <div class="sk-list">${catalog.map(x=>`<button type="button" data-recipe="${E(x.id)}" aria-pressed="${x.id===skill.id}">
-      <i>${icon(({check:'ShieldCheck',cost:'Scale',periods:'Split',audit:'FileClock'})[x.id]||'Workflow',19)}</i>
+      <i>${icon(({agent:'Sparkles',check:'ShieldCheck',cost:'Scale',periods:'Split',audit:'FileClock'})[x.id]||'Workflow',19)}</i>
       <span><b>${E(label(x))}${x.id===auto?' '+icon('Zap',13):''}</b><small>${E(text[x.id]||tr('我的技能','My skill')+' · v'+x.version)}</small></span>${icon('ChevronRight',16)}</button>`).join('')}</div>
     </section><section class="card sk-config"><div class="sk-row"><h2>${E(label(skill))} <small>v${skill.version}</small></h2>
     ${skill.name?action('edit',tr('编辑','Edit'),'Pencil'):''}</div>
     <div class="sk-command">${icon('MessagesSquare',16)} ${tr('对话指令','Chat command')} <code>${E(command(skill))}</code></div>
-    <div class="sk-stages">${stages(skill)}</div>${note(descriptions.join(' '))}
+    ${planning?'':`<div class="sk-stages">${stages(skill)}</div>${note(descriptions.join(' '))}`}
     ${run?`<label class="sk-field">${tr('选择已完成的回测','Choose a completed backtest')}
     <select id="sk-run">${runs.map(x=>option(x.id,runName(x)+' · '+x.start+' — '+x.end+' · '+fmtTime(x.createdAt,true)+' · '+x.id.slice(4,8),run.id)).join('')}</select></label>
-    <div class="sk-row">${note(modeNames[s.mode]+' · '+tr('仅使用本机快照，不修改原策略','Local snapshot only. Original strategy preserved.'))}
-    ${action('execute',tr('运行技能','Run skill'),'Play','primary')}</div>`:
+    ${planning?planForm(s):`<div class="sk-row">${note(modeNames[s.mode]+' · '+tr('仅使用本机快照，不修改原策略','Local snapshot only. Original strategy preserved.'))}
+    ${action('execute',tr('运行技能','Run skill'),'Play','primary')}</div>`}`:
     `<div class="sk-blank">${note(tr('当前来源还没有成功的回测。先在实验室描述你的买卖规则。','No completed backtests for this source. Start with your rules in the lab.'))}${btn('new',tr('新建研究','New study'),'Plus','primary')}</div>`}
     <div id="sk-feedback" role="status"></div>
     </section></div>
     <section class="card sk-auto"><div class="sk-row"><div><h2>${icon('Zap',17)} ${tr('回测后自动执行','Run after each backtest')}</h2>
     ${note(tr('仅对当前账户与行情来源生效。关闭后仍可手动运行。','Applies to this profile and price source. Manual checks remain available.'))}</div>
-    <select id="sk-auto" data-saved="${E(auto)}" aria-label="${tr('自动执行技能','Automatic skill')}">${option('',tr('关闭','Off'),auto)}${catalog.map(x=>option(x.id,label(x)+' · v'+x.version,auto)).join('')}</select></div></section>
+    <select id="sk-auto" data-saved="${E(auto)}" aria-label="${tr('自动执行技能','Automatic skill')}">${option('',tr('关闭','Off'),auto)}${book.catalog.map(x=>option(x.id,label(x)+' · v'+x.version,auto)).join('')}</select></div></section>
     <section class="card sk-history"><h2>${tr('技能报告','Skill reports')} <span class="count">${recent.length}</span></h2>
     ${recent.length?`<div class="sk-recent">${recent.map(r=>`<button data-act="skill-report" data-id="${E(r.id)}"><b>${E(label(r.skill))} · v${r.skill.version}</b>
     <span>${E(r.symbol)} · ${tr('策略','Strategy')} v${r.version}</span><span>${triggerName(r.trigger)}</span><time>${fmtTime(r.createdAt)}</time>${icon('ChevronRight',16)}</button>`).join('')}</div>`:
@@ -137,9 +182,11 @@ function renderReport(r){
     <section class="card sk-summary"><div class="sk-row"><h2>${icon('ShieldCheck',19)} ${tr('复核结果','Review findings')}</h2>
     ${link('detail',tr('查看原回测','Open backtest'),'data-id="'+E(r.runId)+'"')}</div>
     <p>${E(meaning(r))}</p>
+    ${r.plan?`<details class="mp-proof"><summary>${tr('查看任务和技能选择依据','Task and skill selection')}</summary>${note(r.plan.prompt)}${planDescription(r.plan)}</details>`:''}
     <div class="sk-metrics">${[base.metrics.tradeCount,audit.benchmarkEntries,audit.deferred,audit.issues].map((v,i)=>`<div><small>${metrics[i]}</small><b>${v}</b></div>`).join('')}</div>
     ${note(tr('策略成交须晚于信号日。基准按区间起点预定买入，顺延与日期异常统计包含基准。','Strategy fills must follow signal dates. Buy and hold starts with a scheduled entry. Deferrals and date issues include the benchmark.'))}
     </section>
+    ${missionEvidence(r)}
     <section class="card sk-evidence"><h2>${tr('实验对照','Experiment results')}</h2>
     <div class="tablewrap"><table><thead><tr>${headers.map(x=>'<th>'+x+'</th>').join('')}</tr></thead>
     <tbody>${rows.map(([name,x])=>`<tr><td><b>${name}</b><small>${x.start} — ${x.end}</small></td><td>${x.validBars} / ${x.bars}</td>
@@ -160,19 +207,20 @@ function renderReport(r){
     ${(r.notes||[]).map(x=>note(translate(x))).join('')}</details></section>`
 }
 
-export async function mountSkills(panel,s,id,selected,{api,go,refresh,download,toast}){
+export async function mountSkills(panel,s,id,selected,{api,go,refresh,download,toast,launchPlan}){
   const {mode}=s,book=s.data.skills,runs=s.data.runs.filter(r=>r.status==='done')
   const active=()=>panel.isConnected&&s.mode===mode
   const $=sel=>panel.querySelector(sel)
-  let run=runs.find(r=>r.id===id)||runs[0],skill=book.catalog.find(x=>x.id===selected)||book.catalog[0]
-  let report,editing,busy=false
-  const show=()=>{panel.innerHTML=library(s,runs,run,skill,book)}
+  let run=runs.find(r=>r.id===id)||runs[0],skill=book.catalog.find(x=>x.id===selected)||agent
+  let report,editing,preview,busy=false
+  const show=()=>{preview=null;panel.innerHTML=library(s,runs,run,skill,book)}
   if(id?.startsWith('skill-report-')){
     panel.innerHTML=loading()
     const data=await api('skills/report/'+encodeURIComponent(id)+'?mode='+mode)
     if(!active())return
     report=data
     panel.innerHTML=renderReport(report)
+    bindEvidence(panel)
   }else if(id&&run?.id!==id){
     panel.innerHTML=empty(tr('找不到这次回测','Backtest unavailable'),tr('请检查当前行情来源。','Check the selected price source.'),btn('goto',tr('返回技能库','Back to skills'),'Blocks','','data-page="skills"'))
     return
@@ -185,6 +233,7 @@ export async function mountSkills(panel,s,id,selected,{api,go,refresh,download,t
     $('#sk-feedback').innerHTML=loading()
     try{
       const route=await task()
+      if(!route){$('#sk-feedback').innerHTML='';return}
       if(!active())return
       await refresh()
       if(!active())return
@@ -193,9 +242,15 @@ export async function mountSkills(panel,s,id,selected,{api,go,refresh,download,t
       if(active())$('#sk-feedback').innerHTML=flag(e.message,'error')
     }finally{busy=false;panel.inert=false}
   }
+  function clearPlan(){
+    preview=null
+    if($('#mission-preview'))$('#mission-preview').replaceChildren()
+    if($('#sk-feedback'))$('#sk-feedback').replaceChildren()
+  }
+  panel.oninput=event=>{if(event.target.id==='mission-task')clearPlan()}
   panel.onchange=event=>{
     const input=event.target
-    if(input.id==='sk-run')run=runs.find(r=>r.id===input.value)
+    if(input.id==='sk-run'){run=runs.find(r=>r.id===input.value);clearPlan()}
     if(['sk-cost','sk-periods'].includes(input.id))fields()
     if(input.id==='sk-auto'){
       const skillId=input.value
@@ -212,7 +267,27 @@ export async function mountSkills(panel,s,id,selected,{api,go,refresh,download,t
     const el=event.target.closest('[data-recipe],[data-skill]')
     if(!el||busy)return
     const {recipe,skill:key}=el.dataset
-    if(recipe){skill=book.catalog.find(x=>x.id===recipe);show();return}
+    if(recipe){skill=book.catalog.find(x=>x.id===recipe)||agent;show();return}
+    if(key==='example'){
+      clearPlan();$('#mission-task').value=el.textContent;$('#mission-task').focus();return
+    }
+    if(key==='plan'&&run)request(async()=>{
+      clearPlan()
+      $('#sk-feedback').innerHTML=loading()
+      const prompt=$('#mission-task').value.trim()
+      const p=await api('skills/plan',{mode,planner:s.planner,runId:run.id,prompt})
+      if(!active())return
+      preview=p
+      $('#mission-preview').innerHTML=planDescription(p)+(p.externalCount?flag(consentText(p)):'')+
+        action('launch',p.externalCount?tr('确认取数并执行','Confirm requests and run'):tr('执行研究计划','Run plan'),'Play','primary')
+      $('#mission-preview').scrollIntoView({block:'nearest',behavior:'smooth'})
+    })
+    if(key==='launch'&&preview)request(async()=>{
+      const p=preview
+      preview=null;el.disabled=true
+      const result=await launchPlan(p,event=>{$('#sk-feedback').textContent=progressText(event)})
+      return 'skills/'+result.id
+    })
     if(key==='create'||key==='edit'){
       editing=key==='edit'?skill:null
       panel.innerHTML=editor(editing);fields();$('#sk-name').focus()

@@ -1,6 +1,7 @@
 import {randomUUID} from 'node:crypto'
 import {isDeepStrictEqual} from 'node:util'
 import {inspectRun} from './skill-tools.mjs'
+import {createResearchPlanner,missionIntent} from './skill-planner.mjs'
 
 // A skill is a versioned recipe over local capabilities, never executable text.
 // Every recipe verifies the original snapshot and reviews its fill chronology.
@@ -21,7 +22,7 @@ function recipe(input,custom){
   const old=custom.find(s=>s.id===id)
   required(!id||(old&&old.version===version),'技能版本已变更，请刷新后重试。')
   required(old||custom.length<30,'当前数据源最多保存 30 个自定义技能。')
-  required(!builtins.some(s=>same(s.id,name))&&!custom.some(s=>s.id!==id&&same(s.name,name)),'这个技能名称已被使用。')
+  required(!/^agent(?:\s|$)/i.test(name)&&!builtins.some(s=>same(s.id,name))&&!custom.some(s=>s.id!==id&&same(s.name,name)),'这个技能名称已被使用。')
   required(Array.isArray(checks)&&new Set(checks).size===checks.length&&checks.every(x=>['cost','periods'].includes(x)),'请选择支持的检查步骤。')
   required(options&&typeof options==='object'&&!Array.isArray(options)&&Object.keys(options).every(k=>['multiplier','split'].includes(k)),'不支持的技能参数。')
   const {multiplier=2,split=50}=options
@@ -42,7 +43,7 @@ function detect(prompt,catalog){
   if(/成交审计|成交时序|核查成交|审计成交|复算回测|(?:audit|verify).{0,12}(?:fills|trades|backtest)/i.test(q))return 'audit'
 }
 
-export function skillLibrary({read,put,files,get}){
+export function skillLibrary({read,put,files,get,watchlist}){
   const summaries=[]
   function index({id,mode,skill,runId,symbol,version,createdAt,trigger}){
     summaries.unshift({id,mode,skill,runId,symbol,version,createdAt,trigger})
@@ -76,33 +77,42 @@ export function skillLibrary({read,put,files,get}){
     required(summaries.some(s=>s.id===id&&s.mode===mode),'找不到当前来源下的技能报告。')
     return read(id)
   }
+  function readRun(runId,mode){
+    const run=get(runId,mode)
+    required(run.status==='done'&&run.result&&run.mode===mode&&run.id===runId,'请选择已完成的回测。')
+    return run
+  }
   function execute(mode,skillId,runId,trigger='manual',progress=()=>{}){
     const skill=list(mode).catalog.find(s=>s.id===skillId)
     required(skill,'找不到这个技能。')
-    const run=get(runId,mode)
-    required(run.status==='done'&&run.result&&run.mode===mode&&run.id===runId,'请选择已完成的回测。')
-    const {version,studyId,symbol,source,adjustment,start,end,hash,strategy,notes}=run
-    const createdAt=stamp(),logs=[]
+    const run=readRun(runId,mode)
+    const logs=[]
     const results=inspectRun(run,skill.checks,stage=>{
       const entry={stage,time:stamp()}
       logs.push(entry);progress(entry)
     },skill.options)
-    const record={id:'skill-report-'+randomUUID(),mode,skill,trigger,createdAt,finishedAt:stamp(),
-      runId,version,studyId,symbol,source,adjustment,start,end,hash,strategy,notes,results,logs}
+    return recordResult(run,skill,trigger,results,logs)
+  }
+  function recordResult(run,skill,trigger,results,logs,plan){
+    const {id:runId,mode,version,studyId,symbol,source,adjustment,start,end,hash,strategy,notes}=run
+    const record={id:'skill-report-'+randomUUID(),mode,skill,trigger,createdAt:logs[0].time,finishedAt:stamp(),
+      runId,version,studyId,symbol,source,adjustment,start,end,hash,strategy,notes,results,logs,plan}
     put(record);index(record)
     return record
   }
   function chat(input){
     if(typeof input.prompt!=='string'||input.prompt.length>2000)return
     const {mode,skillRunId,prompt}=input
-    const skillId=detect(prompt,list(mode).catalog)
+    const catalog=list(mode).catalog
+    const custom=prompt.startsWith('/')&&catalog.find(s=>s.name&&same(s.name,prompt.slice(1).trim()))
+    const skillId=custom?.id||(missionIntent(prompt)?'agent':detect(prompt,catalog))
     if(!skillId)return
     const picker={type:'skillPicker',skillId:skillId==='picker'?'':skillId}
     if(!skillRunId||skillId==='picker')return picker
     // Only bare commands and current-snapshot language can run immediately.
     // Names, other dates and instructions to change one fee need explicit selection.
     const q=prompt.normalize('NFKC').trim()
-    if(!q.startsWith('/')){
+    if(skillId!=='agent'&&!q.startsWith('/')){
       const current=/请|帮我|给我|我的|给|做个|做|这条|这个|这次|当前|刚才的|这份|跑一下|执行|检查|一下|看看|策略|回测|的|是否|有多|怎么样|呢|吗|和|把|如果|交易|成本|翻倍|加倍|两倍|2倍|稳不稳定|稳定|稳健|靠谱|可靠|体检|分段复测|分段回测|压力测试|成交审计|成交时序|复算|复核|前后半段|前后两段|核查成交|审计成交|[,。?!\s]/gu
       const here=/\b(?:what|happens|if|my|a|is|the|this|current|trading|costs?|double|stress|test|check|compare|halves|periods?|backtest|robustness|robust|stable|strategy|run|audit|verify|fills|trades|please|how|split|both|two)\b|[\s.?!,-]/gi
       if(q.replace(current,'')&&q.replace(here,''))return picker
@@ -113,5 +123,6 @@ export function skillLibrary({read,put,files,get}){
       (input.strategy&&!isDeepStrictEqual(input.strategy,r.strategy)))return picker
     return {skillId,runId:r.id}
   }
-  return {list,save,auto,report,execute,chat}
+  const plans=createResearchPlanner({readRun,watchlist,record:recordResult})
+  return {list,save,auto,report,execute,chat,...plans}
 }

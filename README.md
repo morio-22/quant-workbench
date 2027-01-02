@@ -86,7 +86,17 @@ Candles and volume bars use red when the close is above the open, green when it 
 
 ## Agent Skills
 
-Use **Agent Skills** to turn repeated backtest reviews into named workflows. Each skill runs locally on one completed backtest. It reads the saved daily bars, checks their SHA-256 digest, replays the strategy and benchmark, and compares the results with the original snapshot. A mismatch stops the review. No model key, new data download or change to the original strategy is needed.
+### Plan research across stocks
+
+Open **Agent Skills → Research planner**, choose a completed backtest and enter *Stress costs at 3×, compare periods with a 60/40 split and test my watchlist.* Preview the steps and reasons, then run the plan. Add up to 30 stocks under **Signal scan**. In the lab after a backtest, use `/agent` with a task, for example `/agent Compare periods and test my watchlist`. Chat can start offline calculations immediately. Online prices require confirmation for the exact list of additional stocks. Plans are single-use and expire after 15 minutes or when the process exits.
+
+Local planning requires no key. An open review considers costs when there are fills and nonzero costs, compares time windows when both can warm up, and tests a watchlist when it contains another ticker. The report explains skipped checks. In model mode, the configured model receives your question and aggregate counts and statistics. It can select only eligible checks. The service rejects unknown fields, missing required checks and duplicate choices before requesting more prices. No model output can replace the original rules, choose new symbols or set returns.
+
+Cost and period experiments apply to the original ticker. Watchlist tests use the unchanged original parameters, capital and costs for each stock, with an independent buy-and-hold benchmark. Matching requires the same price source, adjustment basis and daily dates. A suspended or invalid bar excludes that stock from the comparison. The report separates no-fill results from excluded rows and counts benchmark wins only among stocks with fills. Expand a stock to see its price digest and recent signal matches. Watchlist selection can introduce bias. The results are historical diagnostics, not portfolio performance or out-of-sample validation. Industry and financial statement feeds are unavailable.
+
+### Run a saved review
+
+Use **Agent Skills** to turn repeated backtest reviews into named workflows. The fixed review commands below run locally on one completed backtest. They read the saved daily bars, check their SHA-256 digest, replay the strategy and benchmark, and compare the results with the original snapshot. A mismatch stops the review. No model key, new data download or change to the original strategy is needed.
 
 | Lab command | Checks |
 |---|---|

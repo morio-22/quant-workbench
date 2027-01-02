@@ -209,7 +209,7 @@ async function render(unsent='',marketRange){
      }else if(s.mode!=='real')await preview()
    }else if(s.page==='skills'){
      paint('<div id="skills-panel"></div>')
-     await mountSkills($('#skills-panel'),s,id,t,{api,go,refresh,download,toast})
+     await mountSkills($('#skills-panel'),s,id,t,{api,go,refresh,download,toast,launchPlan})
    }else if(s.page==='scan'){
      paint('<div id="scan-panel"></div>')
      scanner.mount()
@@ -305,7 +305,33 @@ function info(kind){
 function newStudy(){
  preset();s.draft.symbol=s.quickSymbol;s.feature=''
 }
-async function run(prompt){
+async function* runEvents(payload){
+ const response=await sessionFetch('/api/run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)})
+ if(!response.ok)throw Error((await response.json()).error)
+ const reader=response.body.pipeThrough(new TextDecoderStream()).getReader()
+ let pending=''
+ while(true){
+   const {value,done}=await reader.read()
+   if(done)break
+   const lines=(pending+value).split('\n');pending=lines.pop()
+   yield lines.map(line=>JSON.parse(line))
+ }
+}
+async function launchPlan(plan,progress){
+ if(s.busy||s.mode!==plan.mode)throw Error(tr('请检查当前行情来源与运行状态。','Check the selected source and active task.'))
+ const payload={mode:s.mode,missionId:plan.id,confirmOnline:plan.externalCount>0}
+ let report
+ for await(const chunk of runEvents(payload)){
+   for(const event of chunk){
+     if(event.type==='skillProgress')progress(event)
+     else if(event.type==='skill')report=event.report
+     else throw Error(event.error||tr('研究中断','Research interrupted'))
+   }
+ }
+ if(!report)throw Error(tr('连接中断，请检查技能报告。','Connection lost. Check the skill reports.'))
+ return report
+}
+async function run(prompt,confirmed){
  if(s.busy)return
  readEditor()
  const fromHome=s.page==='home'
@@ -323,7 +349,8 @@ async function run(prompt){
  }
  s.busy=true
  const reply={role:'assistant',content:'',logs:[]}
- const question={role:'user',content:prompt||tr('按编辑器中的规则运行回测','Backtest the rules in the editor')}
+ const question={role:'user',content:confirmed?tr('确认按计划获取在线日线并执行','Confirm online requests and run the plan'):prompt||tr('按编辑器中的规则运行回测','Backtest the rules in the editor')}
+ if(confirmed||/^\/|^／/.test(prompt))question.skillOnly=reply.skillOnly=true
  s.messages.push(question,reply)
  await render()
  const draw=()=>{
@@ -333,17 +360,10 @@ async function run(prompt){
    $('.chat').innerHTML=chat(s);mountLab()
  }
  try{
-   const response=await sessionFetch('/api/run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)})
-   if(!response.ok)throw Error((await response.json()).error)
-   const reader=response.body.pipeThrough(new TextDecoderStream()).getReader()
-   let pending='',ended=false
-   while(true){
-     const {value,done}=await reader.read()
-     if(done)break
-     const lines=(pending+value).split('\n');pending=lines.pop()
-     for(const line of lines){
-       const event=JSON.parse(line)
-       if(event.type==='skillProgress'){reply.skillStage=event.stage;continue}
+   let ended=false
+   for await(const events of runEvents(confirmed?{mode:s.mode,missionId:confirmed.id,confirmOnline:true}:payload)){
+     for(const event of events){
+       if(event.type==='skillProgress'){reply.skillStage=event;continue}
        if(event.type==='progress'){reply.logs.push(event);continue}
        if(event.type==='version'){
          s.analysis=null
@@ -356,8 +376,10 @@ async function run(prompt){
        }
        ended=true
        reply.skillStage=null
-       if(['skillPicker','skill','skillError'].includes(event.type))question.skillOnly=reply.skillOnly=true
-       if(event.type==='skillPicker'){
+       if(['skillPicker','skill','skillError','skillPlan'].includes(event.type))question.skillOnly=reply.skillOnly=true
+       if(event.type==='skillPlan'){
+         reply.skillPlan=event.plan;reply.logs=null
+       }else if(event.type==='skillPicker'){
          reply.skillPicker=event;reply.logs=null
        }else if(event.type==='skill'){
          reply.skillReport=event.report;reply.logs=null
@@ -382,7 +404,7 @@ async function run(prompt){
      if(!ended)draw()
    }
    if(!ended)throw Error('连接中断，请在回测历史中核对运行状态。')
- }catch(error){reply.error=error.message}
+ }catch(error){reply.error=error.message;reply.skillStage=null}
  finally{
    try{await refresh()}catch{toast(tr('记录刷新失败，请稍后重试','Could not refresh the history. Try again.'))}
    s.busy=false
@@ -467,6 +489,15 @@ async function act(el){
   case 'skill-picker':go('skills//'+(id||''));break
   case 'skill-report':go('skills/'+id);break
   case 'skill-review':go('skills/'+id+'/check');break
+  case 'agent-review':go('skills/'+id+'/agent');break
+  case 'confirm-plan':{
+    const msg=s.messages.at(-1),plan=msg?.skillPlan
+    if(!plan||plan.id!==id||plan.mode!==s.mode||s.dirty||s.analysis||s.draft.version!==plan.version||s.draft.symbol!==plan.symbol)
+      return toast(tr('上下文已变化，请重新规划。','The context changed. Create a fresh plan.'))
+    msg.skillPlan=null
+    await run('',plan)
+    break
+  }
   case 'market':s.inspect=id||s.quickSymbol;go('market');break
   case 'inspect':s.inspect=id;await inspect();break
   case 'interval':{
